@@ -1,0 +1,440 @@
+<div class="route-enter space-y-8">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="space-y-1.5">
+      <p class="text-xs font-medium text-[#C2522D]">Order Management</p>
+      <h1
+        class="headline-balance font-display text-3xl font-semibold text-[#231B16] sm:text-4xl"
+      >
+        Orders &amp; Kitchen Lifecycle
+      </h1>
+      <p class="text-sm text-[#6B5B4E]">
+        Create, edit, track, and manage orders for your role (<span
+          class="font-medium text-[#231B16]"
+          >{{ auth.primaryRoleLabel() }}</span
+        >).
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <button
+        type="button"
+        (click)="loadOrders()"
+        class="rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-3.5 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] transition-colors cursor-pointer whitespace-nowrap"
+      >
+        Refresh
+      </button>
+      <button
+        type="button"
+        (click)="session.openCart()"
+        class="rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-3.5 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] transition-colors cursor-pointer whitespace-nowrap"
+      >
+        Checkout Bag
+      </button>
+      <button
+        type="button"
+        (click)="openCreateOrderModal()"
+        class="rounded-lg bg-[#C2522D] px-4 py-2 text-xs font-medium text-white hover:bg-[#A64120] transition-colors cursor-pointer whitespace-nowrap"
+      >
+        + New Order
+      </button>
+    </div>
+  </div>
+
+  @if (error(); as err) {
+    <app-error-banner
+      [error]="err"
+      (retry)="loadOrders()"
+      (dismiss)="error.set(null)"
+    />
+  }
+
+  <!-- Filters & Search -->
+  <section
+    class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
+  >
+    <div class="flex flex-wrap items-center gap-1 rounded-lg bg-[#F3ECE1] p-1">
+      @for (tab of filterTabs; track tab.value) {
+        <button
+          type="button"
+          (click)="activeTab.set(tab.value)"
+          class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+          [class]="
+            activeTab() === tab.value
+              ? 'bg-[#FFFDF9] text-[#231B16] shadow-xs'
+              : 'text-[#6B5B4E] hover:text-[#231B16]'
+          "
+        >
+          {{ tab.label }}
+        </button>
+      }
+    </div>
+
+    <input
+      type="search"
+      [ngModel]="searchQuery()"
+      (ngModelChange)="searchQuery.set($event)"
+      placeholder="Filter by , restaurant, or address…"
+      aria-label="Search orders"
+      class="w-full rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-4 py-2 text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none lg:w-72"
+    />
+  </section>
+
+  <!-- Orders Feed -->
+  @if (loading()) {
+    <div class="space-y-4">
+      @for (row of [1, 2, 3]; track row) {
+        <div
+          class="h-44 rounded-2xl border border-[#E4D9C8] skeleton-shimmer"
+        ></div>
+      }
+    </div>
+  } @else if (filteredOrders().length === 0) {
+    <div
+      class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-10 text-center"
+    >
+      <p class="font-display text-xl font-medium text-[#231B16]">
+        No orders match this view
+      </p>
+      <p class="mt-1.5 text-sm text-[#6B5B4E]">
+        Create a new order directly, pick dishes from the catalog, or clear your
+        status filter.
+      </p>
+      <div class="mt-4 flex flex-wrap justify-center gap-3">
+        <button
+          type="button"
+          (click)="openCreateOrderModal()"
+          class="rounded-lg bg-[#C2522D] px-4 py-2 text-xs font-medium text-white hover:bg-[#A64120] cursor-pointer"
+        >
+          + New Order
+        </button>
+        <button
+          type="button"
+          (click)="activeTab.set('ALL'); searchQuery.set('')"
+          class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-4 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] cursor-pointer"
+        >
+          Show All Orders
+        </button>
+        <a
+          routerLink="/catalog"
+          class="rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-4 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1]"
+        >
+          Browse Catalog
+        </a>
+      </div>
+    </div>
+  } @else {
+    <div class="space-y-4">
+      @for (order of filteredOrders(); track order.id) {
+        <article
+          class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-5 sm:p-6 transition-colors hover:border-[#D3C3AD]"
+        >
+          <div
+            class="flex flex-col gap-4 border-b border-[#E4D9C8] pb-4 sm:flex-row sm:items-start sm:justify-between"
+          >
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span
+                  class="font-mono-tabular text-sm font-semibold text-[#231B16]"
+                >
+                  Order #{{ order.id }}
+                </span>
+                <span class="text-xs text-[#6B5B4E]">·</span>
+                <span class="font-display text-lg font-semibold text-[#231B16]">
+                  {{ order.restaurantNom }}
+                </span>
+              </div>
+              <p class="text-xs text-[#6B5B4E]">
+                <span>{{ order.dateCreation | date: "MMM d, HH:mm" }}</span>
+                <span aria-hidden="true"> · </span>
+                <span>{{ order.adresseLivraison }}</span>
+                <span aria-hidden="true"> · </span>
+                <span class="font-mono-tabular">{{ order.modePaiement }}</span>
+              </p>
+              @if (order.notes) {
+                <p class="text-xs text-[#6B5B4E]">
+                  Notes: <span class="text-[#231B16]">{{ order.notes }}</span>
+                </p>
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+              <span
+                class="font-mono-tabular text-base font-semibold text-[#231B16]"
+              >
+                {{ order.montantTotal | currency: "EUR" : "symbol" : "1.2-2" }}
+              </span>
+              <app-status-badge [status]="order.statut" />
+            </div>
+          </div>
+
+          <!-- Step Tracker -->
+          <div class="py-4">
+            <app-lifecycle-tracker
+              domain="order"
+              [currentStatus]="order.statut"
+            />
+          </div>
+
+          <!-- Footer: Line Preview + Lifecycle & CRUD Controls -->
+          <div
+            class="flex flex-col gap-4 border-t border-[#E4D9C8] pt-4 lg:flex-row lg:items-center lg:justify-between"
+          >
+            <div
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B5B4E]"
+            >
+              <span class="font-medium text-[#231B16]"
+                >{{ order.lignes.length }} line(s):</span
+              >
+              @for (line of order.lignes; track line.id; let last = $last) {
+                <span>
+                  <span class="font-mono-tabular font-medium text-[#231B16]"
+                    >{{ line.quantite }}×</span
+                  >
+                  {{ line.nomProduit }}{{ last ? "" : "," }}
+                </span>
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              @for (action of transitionsFor(order); track action.nextStatus) {
+                <button
+                  type="button"
+                  [disabled]="updatingOrderId() === order.id"
+                  (click)="advanceStatus(order, action.nextStatus)"
+                  class="rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                  [class]="
+                    action.variant === 'primary'
+                      ? 'bg-[#C2522D] text-white hover:bg-[#A64120]'
+                      : 'border border-[#F0C1BD] bg-[#FCECEB] text-[#B42318] hover:bg-[#F9DADA]'
+                  "
+                >
+                  {{ action.label }}
+                </button>
+              }
+
+              @if (isModifiable(order)) {
+                <button
+                  type="button"
+                  (click)="openEditOrderModal(order)"
+                  class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-1.5 text-xs font-medium text-[#231B16] hover:border-[#C2522D] hover:text-[#C2522D] transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  Edit Order
+                </button>
+              }
+
+              @if (canDeleteOrCancel(order)) {
+                @if (confirmDeleteOrderId() === order.id) {
+                  <span class="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      [disabled]="deletingOrderId() === order.id"
+                      (click)="deleteOrCancelOrder(order)"
+                      class="rounded-lg bg-[#B42318] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#911C13] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                    >
+                      {{
+                        deletingOrderId() === order.id
+                          ? "Removing…"
+                          : "Confirm Delete"
+                      }}
+                    </button>
+                    <button
+                      type="button"
+                      (click)="confirmDeleteOrderId.set(null)"
+                      class="px-2 py-1.5 text-xs text-[#6B5B4E] hover:underline cursor-pointer"
+                    >
+                      Keep
+                    </button>
+                  </span>
+                } @else {
+                  <button
+                    type="button"
+                    [disabled]="deletingOrderId() === order.id"
+                    (click)="confirmDeleteOrderId.set(order.id)"
+                    class="rounded-lg border border-[#F0C1BD] bg-[#FCECEB] px-3 py-1.5 text-xs font-medium text-[#B42318] hover:bg-[#F9DADA] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                  >
+                    {{
+                      order.statut === "ANNULEE"
+                        ? "Delete Order"
+                        : "Cancel / Delete"
+                    }}
+                  </button>
+                }
+              }
+
+              <button
+                type="button"
+                (click)="session.inspectOrder(order.id)"
+                class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-1.5 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Quick Inspect
+              </button>
+              <a
+                [routerLink]="['/orders', order.id]"
+                class="rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-3 py-1.5 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] transition-colors whitespace-nowrap"
+              >
+                Details →
+              </a>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  <!-- Slide-Over Order Inspector Drawer -->
+  @if (inspectedOrder(); as insp) {
+    <div
+      class="fixed inset-0 z-50 flex justify-end bg-[#231B16]/35 backdrop-blur-[1px]"
+      (click)="session.inspectOrder(null)"
+    >
+      <aside
+        class="flex h-full w-full max-w-md flex-col border-l border-[#E4D9C8] bg-[#FFFDF9] p-6 overflow-y-auto"
+        (click)="$event.stopPropagation()"
+        aria-label="Order Inspector Drawer"
+      >
+        <div
+          class="flex items-start justify-between gap-4 border-b border-[#E4D9C8] pb-4"
+        >
+          <div>
+            <p class="font-mono-tabular text-xs font-medium text-[#C2522D]">
+              Order #{{ insp.id }}
+            </p>
+            <h2 class="mt-1 font-display text-2xl font-semibold text-[#231B16]">
+              {{ insp.restaurantNom }}
+            </h2>
+          </div>
+          <button
+            type="button"
+            (click)="session.inspectOrder(null)"
+            class="rounded-lg border border-[#E4D9C8] px-3 py-1.5 text-xs font-medium text-[#6B5B4E] hover:bg-[#F3ECE1] hover:text-[#231B16] cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+
+        <div class="mt-5 flex-1 space-y-6">
+          <div class="flex items-center justify-between">
+            <app-status-badge [status]="insp.statut" />
+            <span class="font-mono-tabular text-xs text-[#6B5B4E]">
+              {{ insp.dateCreation | date: "medium" }}
+            </span>
+          </div>
+
+          <app-lifecycle-tracker domain="order" [currentStatus]="insp.statut" />
+
+          <div
+            class="space-y-1 rounded-xl border border-[#E4D9C8] bg-[#FAF7F2] p-4 text-xs"
+          >
+            <p class="text-[#6B5B4E]">Delivery Address</p>
+            <p class="font-medium text-[#231B16]">
+              {{ insp.adresseLivraison }}
+            </p>
+            @if (insp.notes) {
+              <p class="pt-1 text-[#6B5B4E]">
+                Notes: <span class="text-[#231B16]">{{ insp.notes }}</span>
+              </p>
+            }
+            <p class="pt-2 text-[#6B5B4E]">
+              Payment:
+              <span class="font-mono-tabular font-semibold text-[#231B16]">{{
+                insp.modePaiement
+              }}</span>
+              · Client ID:
+              <span class="font-mono-tabular font-semibold text-[#231B16]"
+                >#{{ insp.clientId }}</span
+              >
+            </p>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-semibold text-[#6B5B4E]">
+              Line Items (LigneCommande)
+            </h3>
+            <ul
+              class="mt-2 divide-y divide-[#E4D9C8] rounded-xl border border-[#E4D9C8]"
+            >
+              @for (line of insp.lignes; track line.id) {
+                <li
+                  class="flex items-center justify-between gap-3 px-4 py-3 text-xs"
+                >
+                  <div class="min-w-0">
+                    <p class="font-medium text-[#231B16]">
+                      {{ line.nomProduit }}
+                    </p>
+                    <p class="font-mono-tabular text-[#6B5B4E]">
+                      {{ line.quantite }} ×
+                      {{
+                        line.prixUnitaire | currency: "EUR" : "symbol" : "1.2-2"
+                      }}
+                    </p>
+                  </div>
+                  <span
+                    class="font-mono-tabular font-semibold text-[#231B16] shrink-0"
+                  >
+                    {{ line.sousTotal | currency: "EUR" : "symbol" : "1.2-2" }}
+                  </span>
+                </li>
+              }
+            </ul>
+            <div
+              class="mt-3 flex justify-between px-1 text-sm font-semibold text-[#231B16]"
+            >
+              <span>Order Total (incl. delivery)</span>
+              <span class="font-mono-tabular">
+                {{ insp.montantTotal | currency: "EUR" : "symbol" : "1.2-2" }}
+              </span>
+            </div>
+          </div>
+
+          @if (transitionsFor(insp).length > 0 || isModifiable(insp)) {
+            <div class="space-y-2 border-t border-[#E4D9C8] pt-4">
+              <p class="text-xs font-semibold text-[#6B5B4E]">Order Actions</p>
+              <div class="flex flex-wrap gap-2">
+                @for (action of transitionsFor(insp); track action.nextStatus) {
+                  <button
+                    type="button"
+                    (click)="advanceStatus(insp, action.nextStatus)"
+                    class="rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer"
+                    [class]="
+                      action.variant === 'primary'
+                        ? 'bg-[#C2522D] text-white hover:bg-[#A64120]'
+                        : 'border border-[#F0C1BD] bg-[#FCECEB] text-[#B42318]'
+                    "
+                  >
+                    {{ action.label }}
+                  </button>
+                }
+                @if (isModifiable(insp)) {
+                  <button
+                    type="button"
+                    (click)="openEditOrderModal(insp)"
+                    class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2 text-xs font-medium text-[#231B16] hover:border-[#C2522D] hover:text-[#C2522D] cursor-pointer"
+                  >
+                    Edit Order
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="border-t border-[#E4D9C8] pt-4">
+          <a
+            [routerLink]="['/orders', insp.id]"
+            (click)="session.inspectOrder(null)"
+            class="block w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] py-2.5 text-center text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1]"
+          >
+            Open Full Order Page →
+          </a>
+        </div>
+      </aside>
+    </div>
+  }
+
+  <app-order-form-modal
+    [open]="orderModalOpen()"
+    [editingOrder]="editingOrder()"
+    (closed)="closeOrderModal()"
+    (saved)="onOrderSaved($event)"
+  />
+</div>

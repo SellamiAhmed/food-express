@@ -1,0 +1,627 @@
+<div class="route-enter space-y-8">
+  <div>
+    <a
+      routerLink="/catalog"
+      class="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B5B4E] hover:text-[#231B16] transition-colors"
+    >
+      ← Back to Restaurants
+    </a>
+  </div>
+
+  @if (error(); as err) {
+    <app-error-banner
+      [error]="err"
+      (retry)="loadDetail()"
+      (dismiss)="error.set(null)"
+    />
+  }
+
+  @if (validationAlert(); as alertMsg) {
+    <div
+      role="alert"
+      class="flex items-center justify-between gap-4 rounded-xl border border-[#F0C1BD] bg-[#FCECEB] px-4 py-3 text-xs text-[#B42318]"
+    >
+      <span>{{ alertMsg }}</span>
+      <button
+        type="button"
+        (click)="validationAlert.set(null)"
+        class="font-semibold hover:underline cursor-pointer"
+      >
+        Dismiss
+      </button>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div class="space-y-4 lg:col-span-8">
+        <div class="h-44 rounded-2xl skeleton-shimmer"></div>
+        <div class="h-28 rounded-xl skeleton-shimmer"></div>
+        <div class="h-28 rounded-xl skeleton-shimmer"></div>
+      </div>
+      <div class="h-72 rounded-2xl skeleton-shimmer lg:col-span-4"></div>
+    </div>
+  } @else {
+    @if (restaurant(); as rest) {
+      <!-- Restaurant Header Card -->
+      <section
+        class="grid grid-cols-1 items-stretch gap-6 rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 lg:grid-cols-12"
+      >
+        <div class="flex flex-col justify-between gap-4 lg:col-span-7">
+          <div class="space-y-2">
+            <p class="text-xs font-medium text-[#C2522D]">
+              {{ rest.cuisine }} · {{ rest.delaiEstime }}
+            </p>
+            <h1
+              class="headline-balance font-display text-3xl font-semibold text-[#231B16] sm:text-4xl"
+            >
+              {{ rest.nom }}
+            </h1>
+            <p class="text-sm leading-relaxed text-[#6B5B4E]">
+              {{ rest.description }}
+            </p>
+          </div>
+
+          <div
+            class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B5B4E]"
+          >
+            <span>{{ rest.adresse }}</span>
+            @if (rest.telephone) {
+              <span aria-hidden="true">·</span>
+              <span class="font-mono-tabular">{{ rest.telephone }}</span>
+            }
+            <span aria-hidden="true">·</span>
+            <span class="font-mono-tabular font-semibold text-[#231B16]"
+              >★ {{ rest.note.toFixed(1) }}</span
+            >
+            <span aria-hidden="true">·</span>
+            <span class="font-mono-tabular">
+              Delivery
+              {{ rest.fraisLivraison | currency: "EUR" : "symbol" : "1.2-2" }}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span
+              class="font-semibold"
+              [class]="rest.ouvert ? 'text-[#2E6F40]' : 'text-[#B42318]'"
+            >
+              {{ rest.ouvert ? "Open for orders" : "Closed now" }}
+            </span>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div
+            class="aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#E4D9C8] bg-[#F3ECE1] lg:h-full"
+          >
+            @if (!imageBroken()) {
+              <img
+                [src]="getRestaurantImage(rest)"
+                [alt]="rest.nom"
+                referrerPolicy="no-referrer"
+                (error)="imageBroken.set(true)"
+                class="h-full w-full object-cover"
+              />
+            } @else {
+              <div
+                class="flex h-full w-full items-center justify-center p-6 text-center"
+              >
+                <span
+                  class="font-display text-2xl font-semibold text-[#231B16]"
+                  >{{ rest.nom }}</span
+                >
+              </div>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Menu & Sticky Cart Split -->
+      <section class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        <!-- Menu Column -->
+        <div class="space-y-5 lg:col-span-8">
+          <div
+            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div
+              class="flex flex-wrap items-center gap-1 rounded-lg bg-[#F3ECE1] p-1"
+            >
+              @for (cat of categories(); track cat) {
+                <button
+                  type="button"
+                  (click)="selectedCategory.set(cat)"
+                  class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                  [class]="
+                    selectedCategory() === cat
+                      ? 'bg-[#FFFDF9] text-[#231B16] shadow-xs'
+                      : 'text-[#6B5B4E] hover:text-[#231B16]'
+                  "
+                >
+                  {{ cat }}
+                </button>
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              @if (auth.canManageCatalog()) {
+                <button
+                  type="button"
+                  (click)="openCreateProduct()"
+                  class="rounded-lg bg-[#C2522D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#A64120] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  + Add Product
+                </button>
+              }
+              <input
+                type="search"
+                [ngModel]="menuSearch()"
+                (ngModelChange)="menuSearch.set($event)"
+                placeholder="Filter dishes…"
+                aria-label="Filter menu dishes"
+                class="w-full rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-3 py-1.5 text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none sm:w-44"
+              />
+              <button
+                type="button"
+                (click)="availableOnly.set(!availableOnly())"
+                class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                [class]="
+                  availableOnly()
+                    ? 'border-[#C2522D] bg-[#FAEDE8] text-[#A64120]'
+                    : 'border-[#E4D9C8] bg-[#FFFDF9] text-[#6B5B4E] hover:text-[#231B16]'
+                "
+              >
+                {{ availableOnly() ? "Available Only" : "All Dishes" }}
+              </button>
+            </div>
+          </div>
+
+          @if (filteredProducts().length === 0) {
+            <div
+              class="rounded-xl border border-[#E4D9C8] bg-[#FFFDF9] p-8 text-center"
+            >
+              <p class="font-medium text-[#231B16]">
+                No dishes match your filter.
+              </p>
+              <button
+                type="button"
+                (click)="
+                  menuSearch.set('');
+                  selectedCategory.set('All');
+                  availableOnly.set(false)
+                "
+                class="mt-3 text-xs font-medium text-[#C2522D] hover:underline cursor-pointer"
+              >
+                Show all menu items
+              </button>
+            </div>
+          } @else {
+            <div
+              class="divide-y divide-[#E4D9C8] overflow-hidden rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9]"
+            >
+              @for (item of filteredProducts(); track item.id) {
+                <div
+                  class="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
+                  [class.opacity-75]="!item.disponibilite"
+                >
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex flex-wrap items-baseline gap-2">
+                      <h3 class="text-base font-semibold text-[#231B16]">
+                        {{ item.nom }}
+                      </h3>
+                      <span class="text-xs text-[#6B5B4E]">
+                        · {{ item.categorie }}
+                      </span>
+                      @if (!item.disponibilite) {
+                        <span class="text-xs font-medium text-[#B42318]">
+                          · Unavailable (disponible = false)
+                        </span>
+                      }
+                    </div>
+                    <p class="text-sm leading-relaxed text-[#6B5B4E]">
+                      {{ item.description }}
+                    </p>
+
+                    @if (auth.canManageCatalog()) {
+                      <div
+                        class="flex flex-wrap items-center gap-2.5 pt-2 text-xs"
+                      >
+                        <button
+                          type="button"
+                          (click)="openEditProduct(item)"
+                          class="rounded-md border border-[#E4D9C8] bg-[#FAF7F2] px-2.5 py-1 font-medium text-[#231B16] hover:border-[#C2522D] hover:text-[#C2522D] cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          (click)="toggleAvailability(item)"
+                          class="rounded-md border border-[#E4D9C8] bg-[#FFFDF9] px-2.5 py-1 font-medium text-[#6B5B4E] hover:text-[#231B16] cursor-pointer"
+                        >
+                          {{
+                            item.disponibilite
+                              ? "Mark Unavailable"
+                              : "Mark Available"
+                          }}
+                        </button>
+
+                        @if (confirmDeleteProductId() === item.id) {
+                          <span class="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              [disabled]="deletingProductId() === item.id"
+                              (click)="removeProduct(item.id)"
+                              class="rounded-md bg-[#B42318] px-2.5 py-1 font-semibold text-white hover:bg-[#911C13] disabled:opacity-50 cursor-pointer"
+                            >
+                              {{
+                                deletingProductId() === item.id
+                                  ? "Deleting…"
+                                  : "Confirm Delete"
+                              }}
+                            </button>
+                            <button
+                              type="button"
+                              (click)="confirmDeleteProductId.set(null)"
+                              class="text-[#6B5B4E] hover:underline cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        } @else {
+                          <button
+                            type="button"
+                            [disabled]="deletingProductId() === item.id"
+                            (click)="confirmDeleteProductId.set(item.id)"
+                            class="rounded-md border border-[#F0C1BD] bg-[#FCECEB] px-2.5 py-1 font-medium text-[#B42318] hover:bg-[#F9DADA] disabled:opacity-50 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  <div
+                    class="flex items-center justify-between gap-4 sm:justify-end shrink-0"
+                  >
+                    <span
+                      class="font-mono-tabular text-sm font-semibold text-[#231B16]"
+                    >
+                      {{ item.prix | currency: "EUR" : "symbol" : "1.2-2" }}
+                    </span>
+
+                    @if (
+                      cart.activeRestaurant()?.id === rest.id &&
+                      cart.quantityForProduct(item.id) > 0
+                    ) {
+                      <div
+                        class="inline-flex items-center rounded-lg border border-[#C2522D] bg-[#FAEDE8]"
+                      >
+                        <button
+                          type="button"
+                          (click)="
+                            cart.updateQuantity(
+                              item.id,
+                              cart.quantityForProduct(item.id) - 1
+                            )
+                          "
+                          aria-label="Decrease quantity"
+                          class="px-3 py-1.5 text-xs font-semibold text-[#A64120] hover:bg-[#F3D8CE] cursor-pointer"
+                        >
+                          −
+                        </button>
+                        <span
+                          class="px-2.5 font-mono-tabular text-xs font-semibold text-[#231B16]"
+                        >
+                          {{ cart.quantityForProduct(item.id) }}
+                        </span>
+                        <button
+                          type="button"
+                          (click)="
+                            cart.updateQuantity(
+                              item.id,
+                              cart.quantityForProduct(item.id) + 1
+                            )
+                          "
+                          aria-label="Increase quantity"
+                          class="px-3 py-1.5 text-xs font-semibold text-[#A64120] hover:bg-[#F3D8CE] cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+                    } @else {
+                      <button
+                        type="button"
+                        (click)="handleAdd(rest, item)"
+                        class="rounded-lg px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        [class]="
+                          item.disponibilite && rest.ouvert
+                            ? 'bg-[#C2522D] text-white hover:bg-[#A64120]'
+                            : 'border border-[#E4D9C8] bg-[#F3ECE1] text-[#6B5B4E] hover:border-[#B42318] hover:text-[#B42318]'
+                        "
+                      >
+                        {{
+                          item.disponibilite
+                            ? rest.ouvert
+                              ? "Add to Bag"
+                              : "Closed"
+                            : "Unavailable"
+                        }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Sticky Bag Sidebar -->
+        <aside
+          class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 lg:sticky lg:top-24 lg:col-span-4"
+        >
+          <div
+            class="flex items-center justify-between border-b border-[#E4D9C8] pb-4"
+          >
+            <div>
+              <h2 class="font-display text-xl font-semibold text-[#231B16]">
+                Current Bag
+              </h2>
+              <p class="text-xs text-[#6B5B4E]">
+                @if (cart.activeRestaurant(); as activeRest) {
+                  {{ activeRest.nom }}
+                } @else {
+                  Single-restaurant order
+                }
+              </p>
+            </div>
+            <span
+              class="font-mono-tabular text-xs font-semibold text-[#231B16]"
+            >
+              {{ cart.totalCount() }} item(s)
+            </span>
+          </div>
+
+          @if (cart.items().length === 0) {
+            <p class="py-6 text-sm text-[#6B5B4E]">
+              Add dishes from {{ rest.nom }} to preview your order lines and
+              proceed to checkout.
+            </p>
+          } @else {
+            <ul class="divide-y divide-[#E4D9C8] py-2">
+              @for (entry of cart.items(); track entry.produit.id) {
+                <li
+                  class="flex items-center justify-between gap-2 py-2.5 text-sm"
+                >
+                  <span class="truncate text-[#231B16]">
+                    <span class="font-mono-tabular font-semibold"
+                      >{{ entry.quantite }}×</span
+                    >
+                    {{ entry.produit.nom }}
+                  </span>
+                  <span
+                    class="font-mono-tabular text-xs font-medium text-[#231B16] shrink-0"
+                  >
+                    {{
+                      entry.produit.prix * entry.quantite
+                        | currency: "EUR" : "symbol" : "1.2-2"
+                    }}
+                  </span>
+                </li>
+              }
+            </ul>
+
+            <div
+              class="space-y-1.5 border-t border-[#E4D9C8] pt-3 text-xs text-[#6B5B4E]"
+            >
+              <div class="flex justify-between">
+                <span>Subtotal</span>
+                <span class="font-mono-tabular">{{
+                  cart.subtotal() | currency: "EUR" : "symbol" : "1.2-2"
+                }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span>Delivery fee</span>
+                <span class="font-mono-tabular">{{
+                  cart.deliveryFee() | currency: "EUR" : "symbol" : "1.2-2"
+                }}</span>
+              </div>
+              <div
+                class="flex justify-between pt-1 text-sm font-semibold text-[#231B16]"
+              >
+                <span>Total</span>
+                <span class="font-mono-tabular">{{
+                  cart.grandTotal() | currency: "EUR" : "symbol" : "1.2-2"
+                }}</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              (click)="session.openCart()"
+              class="mt-5 w-full rounded-lg bg-[#C2522D] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#A64120] transition-colors cursor-pointer"
+            >
+              Review &amp; Checkout
+            </button>
+          }
+        </aside>
+      </section>
+
+      <!-- Slide-Over Product CRUD Drawer (ROLE_RESTAURATEUR / ROLE_ADMIN) -->
+      @if (auth.canManageCatalog() && productEditorOpen()) {
+        <div
+          class="fixed inset-0 z-50 flex justify-end bg-[#231B16]/35 backdrop-blur-[1px]"
+          (click)="closeProductEditor()"
+        >
+          <aside
+            class="flex h-full w-full max-w-lg flex-col border-l border-[#E4D9C8] bg-[#FFFDF9] overflow-y-auto"
+            (click)="$event.stopPropagation()"
+            aria-label="Product Management Drawer"
+          >
+            <div
+              class="flex items-start justify-between gap-4 border-b border-[#E4D9C8] px-6 py-5"
+            >
+              <div>
+                <p class="text-xs font-medium text-[#C2522D]">
+                  Menu Product · Restaurant #{{ rest.id }} ({{ rest.nom }})
+                </p>
+                <h2
+                  class="mt-1 font-display text-2xl font-semibold text-[#231B16]"
+                >
+                  {{
+                    editingProductId()
+                      ? "Edit Product #" + editingProductId()
+                      : "Add Menu Product"
+                  }}
+                </h2>
+              </div>
+              <button
+                type="button"
+                (click)="closeProductEditor()"
+                class="rounded-lg border border-[#E4D9C8] px-3 py-1.5 text-xs font-medium text-[#6B5B4E] hover:bg-[#F3ECE1] hover:text-[#231B16] cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+
+            <div class="flex-1 space-y-5 p-6">
+              @if (productFormError(); as pErr) {
+                <app-error-banner
+                  [error]="pErr"
+                  [showRetry]="false"
+                  (dismiss)="productFormError.set(null)"
+                />
+              }
+
+              <form
+                [formGroup]="productForm"
+                (ngSubmit)="saveProduct(rest.id)"
+                class="space-y-4"
+              >
+                <div>
+                  <label
+                    for="prod-nom"
+                    class="block text-xs font-semibold text-[#231B16]"
+                  >
+                    Product Name (nom)
+                  </label>
+                  <input
+                    id="prod-nom"
+                    type="text"
+                    formControlName="nom"
+                    placeholder="Tartare de Dorade"
+                    class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+                  />
+                  @if (
+                    productForm.controls.nom.invalid &&
+                    productForm.controls.nom.touched
+                  ) {
+                    <p class="mt-1 text-xs text-[#B42318]">
+                      Product name is required (min 2 characters).
+                    </p>
+                  }
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      for="prod-cat"
+                      class="block text-xs font-semibold text-[#231B16]"
+                    >
+                      Category (categorie)
+                    </label>
+                    <input
+                      id="prod-cat"
+                      type="text"
+                      formControlName="categorie"
+                      placeholder="Mains"
+                      class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      for="prod-prix"
+                      class="block text-xs font-semibold text-[#231B16]"
+                    >
+                      Price EUR (prix)
+                    </label>
+                    <input
+                      id="prod-prix"
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      formControlName="prix"
+                      class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 font-mono-tabular text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    for="prod-desc"
+                    class="block text-xs font-semibold text-[#231B16]"
+                  >
+                    Description
+                  </label>
+                  <textarea
+                    id="prod-desc"
+                    rows="3"
+                    formControlName="description"
+                    placeholder="Fresh line-caught fish with citrus herb oil."
+                    class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+                  ></textarea>
+                </div>
+
+                <div>
+                  <span class="block text-xs font-semibold text-[#231B16]">
+                    Availability (disponible)
+                  </span>
+                  <button
+                    type="button"
+                    (click)="toggleFormAvailability()"
+                    class="mt-1.5 w-full rounded-lg border px-4 py-2.5 text-left text-xs font-medium cursor-pointer transition-colors"
+                    [class]="
+                      productForm.controls.disponibilite.value
+                        ? 'border-[#2E6F40] bg-[#EEF4EF] text-[#2E6F40]'
+                        : 'border-[#B42318] bg-[#FCECEB] text-[#B42318]'
+                    "
+                  >
+                    {{
+                      productForm.controls.disponibilite.value
+                        ? "disponible = true · Available for ordering"
+                        : "disponible = false · Out of stock"
+                    }}
+                  </button>
+                </div>
+
+                <div
+                  class="flex items-center justify-end gap-3 border-t border-[#E4D9C8] pt-4"
+                >
+                  <button
+                    type="button"
+                    (click)="closeProductEditor()"
+                    class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-4 py-2.5 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    [disabled]="savingProduct() || productForm.invalid"
+                    class="rounded-lg bg-[#C2522D] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#A64120] disabled:opacity-50 cursor-pointer"
+                  >
+                    {{
+                      savingProduct()
+                        ? "Saving…"
+                        : editingProductId()
+                          ? "Save Product Changes"
+                          : "Create Product"
+                    }}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </aside>
+        </div>
+      }
+    }
+  }
+</div>

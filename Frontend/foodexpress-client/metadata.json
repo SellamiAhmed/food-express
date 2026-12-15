@@ -1,0 +1,6 @@
+{
+  "name": "FoodExpress",
+  "description": "Modern Angular storefront and operations console for FoodExpress microservices with Demo Mode and API Gateway integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

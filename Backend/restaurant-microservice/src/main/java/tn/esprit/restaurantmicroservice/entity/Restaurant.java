@@ -36,6 +36,9 @@ public class Restaurant {
     @Column(name = "partenaire_id", nullable = false)
     private Long partenaireId;
 
+    @Column(name = "owner_email", nullable = false)
+    private String ownerEmail;
+
     @Column(name = "date_creation", nullable = false, updatable = false)
     private LocalDateTime dateCreation;
 

@@ -1,5 +1,6 @@
 package com.example.user_service.entities;
 
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -26,6 +27,8 @@ public class User {
     private String Nom;
     @Column(name = "prenom")
     private String Prenom;
+    @Transient
+    private String username;
     private String email;
     @Column(name = "mot_de_passe")
     private String password;
@@ -35,11 +38,8 @@ public class User {
     @Column(name = "date_inscription")
     private LocalDateTime dateInscription;
 
-    @OneToMany(
-            mappedBy = "user",
-            cascade = CascadeType.ALL,
-            orphanRemoval = true
-    )
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true) // keep your existing mapping
+    @JsonManagedReference
     private List<Adresse> adresses = new ArrayList<>();
 
 }

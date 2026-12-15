@@ -1,20 +1,19 @@
-
 package tn.zynix.gateway09.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 import org.springframework.security.web.server.SecurityWebFilterChain;
-import org.springframework.core.convert.converter.Converter;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.authentication.AbstractAuthenticationToken;
 import reactor.core.publisher.Mono;
-import org.springframework.security.core.GrantedAuthority;
 
 import java.util.Collection;
 import java.util.List;
@@ -31,6 +30,14 @@ public class SecurityConfig {
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
 
                 .authorizeExchange(ex -> ex
+
+                        // 0. Requêtes preflight CORS (OPTIONS) sans token JWT
+                        .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                        // 0b. Authentification / inscription publique via la Gateway
+                        .pathMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/User/register").permitAll()
+                        .pathMatchers("/api/auth/**").permitAll()
+
 
                         // 1. Consultation publique des restaurants et produits
                         .pathMatchers(HttpMethod.GET,

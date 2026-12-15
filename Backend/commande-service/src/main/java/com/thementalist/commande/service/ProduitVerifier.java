@@ -1,6 +1,5 @@
 package com.thementalist.commande.service;
 
-import com.thementalist.commande.client.ProduitDto;
 import com.thementalist.commande.client.RestaurantClient;
 import com.thementalist.commande.dto.LigneRequest;
 import com.thementalist.commande.entity.LigneCommande;
@@ -32,7 +31,7 @@ public class ProduitVerifier {
         Double prixUnitaire = 10.0;
 
         if (verifierProduits) {
-            ProduitDto produit;
+            RestaurantClient.ProduitDto produit;
             try {
                 produit = restaurantClient.trouverProduit(ligneRequest.produitId());
             } catch (FeignException.NotFound exception) {
@@ -51,7 +50,7 @@ public class ProduitVerifier {
                 throw new CommandeInvalideException("Le produit n'appartient pas au restaurant demandé");
             }
             nomProduit = produit.nom();
-            prixUnitaire = produit.prix();
+            prixUnitaire = produit.prix().doubleValue();
         }
 
         return new LigneCommande(ligneRequest.produitId(), nomProduit, prixUnitaire, ligneRequest.quantite());

@@ -1,0 +1,107 @@
+<div class="route-enter mx-auto max-w-lg space-y-6 py-4">
+  <div class="space-y-2">
+    <p class="text-xs font-medium text-[#C2522D]">Keycloak Identity &amp; Access</p>
+    <h1 class="headline-balance font-display text-3xl font-semibold text-[#231B16]">
+      Sign in to FoodExpress
+    </h1>
+    <p class="text-sm text-[#6B5B4E]">
+      Authenticating via Keycloak realm
+      <span class="font-mono-tabular text-xs text-[#231B16]">{{ tokenEndpoint() }}</span>
+    </p>
+  </div>
+
+  @if (auth.authError(); as err) {
+    <app-error-banner
+      [error]="err"
+      [showRetry]="false"
+      (dismiss)="auth.clearAuthError()"
+    />
+  }
+
+  @if (auth.isAuthenticated() && auth.user(); as currentUser) {
+    <div class="rounded-2xl border border-[#C5DEC9] bg-[#EEF4EF] p-5 space-y-3">
+      <p class="text-xs font-semibold text-[#2E6F40]">Active Authenticated Session</p>
+      <p class="text-sm text-[#231B16]">
+        Signed in as <span class="font-semibold">{{ currentUser.fullName }}</span>
+        (<span class="font-mono-tabular text-xs">{{ currentUser.username }}</span>)
+      </p>
+      <p class="text-xs text-[#6B5B4E]">
+        Roles: <span class="font-mono-tabular text-[#231B16]">{{ auth.roles().join(', ') }}</span>
+      </p>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <a
+          routerLink="/catalog"
+          class="rounded-lg bg-[#2E6F40] px-4 py-2 text-xs font-medium text-white hover:bg-[#235731]"
+        >
+          Continue to Catalog
+        </a>
+        <button
+          type="button"
+          (click)="auth.logout(false)"
+          class="rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-4 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] cursor-pointer"
+        >
+          Sign Out
+        </button>
+      </div>
+    </div>
+  }
+
+  <section class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 sm:p-8 space-y-6">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-5">
+      <div>
+        <label for="login-username" class="block text-xs font-semibold text-[#231B16]">
+          Username or Email
+        </label>
+        <input
+          id="login-username"
+          type="text"
+          autocomplete="username"
+          formControlName="username"
+          placeholder="Enter your username"
+          class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+        />
+        @if (form.controls.username.invalid && form.controls.username.touched) {
+          <p class="mt-1 text-xs text-[#B42318]">Username or email is required.</p>
+        }
+      </div>
+
+      <div>
+        <label for="login-password" class="block text-xs font-semibold text-[#231B16]">
+          Password
+        </label>
+        <input
+          id="login-password"
+          type="password"
+          autocomplete="current-password"
+          formControlName="password"
+          placeholder="••••••••"
+          class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+        />
+        @if (form.controls.password.invalid && form.controls.password.touched) {
+          <p class="mt-1 text-xs text-[#B42318]">Password is required.</p>
+        }
+      </div>
+
+      <button
+        type="submit"
+        [disabled]="auth.loading() || form.invalid"
+        class="w-full rounded-lg bg-[#C2522D] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#A64120] disabled:opacity-50 transition-colors cursor-pointer"
+      >
+        @if (auth.loading()) {
+          Signing In…
+        } @else {
+          Sign In
+        }
+      </button>
+    </form>
+
+    <div class="flex items-center justify-between gap-3 border-t border-[#E4D9C8] pt-4 text-xs text-[#6B5B4E]">
+      <span>
+        New to FoodExpress?
+        <a routerLink="/register" class="font-medium text-[#C2522D] hover:underline">
+          Create an account
+        </a>
+      </span>
+    </div>
+  </section>
+</div>

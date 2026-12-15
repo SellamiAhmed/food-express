@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,8 +39,13 @@ public class CommandeController {
     @ApiResponse(responseCode = "201", description = "Commande créée")
     @ApiResponse(responseCode = "400", description = "Requête invalide")
     @ApiResponse(responseCode = "422", description = "Commande invalide")
-    public ResponseEntity<CommandeResponse> creer(@Valid @RequestBody CommandeRequest request) {
-        CommandeResponse commande = commandeService.creer(request);
+    public ResponseEntity<CommandeResponse> creer(
+            @Valid @RequestBody CommandeRequest request,
+            @RequestHeader(value = "X-User-Email", required = false) String emailHeader,
+            @RequestHeader(value = "X-User-Username", required = false) String usernameHeader,
+            @RequestHeader(value = "X-User-Roles", required = false) String rolesHeader
+    ) {
+        CommandeResponse commande = commandeService.creer(request, emailHeader, usernameHeader, rolesHeader);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(commande.id())
@@ -52,17 +58,27 @@ public class CommandeController {
     @ApiResponse(responseCode = "200", description = "Liste des commandes")
     public ResponseEntity<List<CommandeResponse>> lister(
             @RequestParam(name = "clientId", required = false) Long clientId,
-            @RequestParam(name = "restaurantId", required = false) Long restaurantId
+            @RequestParam(name = "restaurantId", required = false) Long restaurantId,
+            @RequestHeader(value = "X-User-Email", required = false) String emailHeader,
+            @RequestHeader(value = "X-User-Username", required = false) String usernameHeader,
+            @RequestHeader(value = "X-User-Roles", required = false) String rolesHeader
     ) {
-        return ResponseEntity.ok(commandeService.lister(clientId, restaurantId));
+        return ResponseEntity.ok(
+                commandeService.lister(clientId, restaurantId, emailHeader, usernameHeader, rolesHeader)
+        );
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Trouver une commande")
     @ApiResponse(responseCode = "200", description = "Commande trouvée")
     @ApiResponse(responseCode = "404", description = "Commande introuvable")
-    public ResponseEntity<CommandeResponse> trouver(@PathVariable("id") Long id) {
-        return ResponseEntity.ok(commandeService.trouver(id));
+    public ResponseEntity<CommandeResponse> trouver(
+            @PathVariable("id") Long id,
+            @RequestHeader(value = "X-User-Email", required = false) String emailHeader,
+            @RequestHeader(value = "X-User-Username", required = false) String usernameHeader,
+            @RequestHeader(value = "X-User-Roles", required = false) String rolesHeader
+    ) {
+        return ResponseEntity.ok(commandeService.trouver(id, emailHeader, usernameHeader, rolesHeader));
     }
 
     @PatchMapping("/{id}/statut")
@@ -72,17 +88,27 @@ public class CommandeController {
     @ApiResponse(responseCode = "409", description = "Transition de statut invalide")
     public ResponseEntity<CommandeResponse> changerStatut(
             @PathVariable("id") Long id,
-            @Valid @RequestBody StatutRequest request
+            @Valid @RequestBody StatutRequest request,
+            @RequestHeader(value = "X-User-Email", required = false) String emailHeader,
+            @RequestHeader(value = "X-User-Username", required = false) String usernameHeader,
+            @RequestHeader(value = "X-User-Roles", required = false) String rolesHeader
     ) {
-        return ResponseEntity.ok(commandeService.changerStatut(id, request.statut()));
+        return ResponseEntity.ok(
+                commandeService.changerStatut(id, request.statut(), emailHeader, usernameHeader, rolesHeader)
+        );
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer une commande")
     @ApiResponse(responseCode = "204", description = "Commande supprimée")
     @ApiResponse(responseCode = "404", description = "Commande introuvable")
-    public ResponseEntity<Void> supprimer(@PathVariable("id") Long id) {
-        commandeService.supprimer(id);
+    public ResponseEntity<Void> supprimer(
+            @PathVariable("id") Long id,
+            @RequestHeader(value = "X-User-Email", required = false) String emailHeader,
+            @RequestHeader(value = "X-User-Username", required = false) String usernameHeader,
+            @RequestHeader(value = "X-User-Roles", required = false) String rolesHeader
+    ) {
+        commandeService.supprimer(id, emailHeader, usernameHeader, rolesHeader);
         return ResponseEntity.noContent().build();
     }
 }

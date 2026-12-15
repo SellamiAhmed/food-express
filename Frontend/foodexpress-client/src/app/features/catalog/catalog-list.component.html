@@ -1,0 +1,538 @@
+<div class="route-enter space-y-10">
+  <!-- Editorial Storefront Hero -->
+  <section
+    class="grid grid-cols-1 items-stretch gap-6 rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 lg:grid-cols-12 lg:p-8"
+  >
+    <div class="flex flex-col justify-between gap-6 lg:col-span-6">
+      <div class="space-y-3">
+        <p class="text-xs font-medium text-[#C2522D]">Curated Local Kitchens</p>
+        <h1
+          class="headline-balance font-display text-[clamp(2rem,3.6vw,3.1rem)] font-semibold leading-[1.08] tracking-tight text-[#231B16]"
+        >
+          Neighborhood kitchens, dispatched with precision.
+        </h1>
+        <p class="max-w-xl text-sm leading-relaxed text-[#6B5B4E] sm:text-base">
+          Browse open kitchens, build a single-restaurant bag with live
+          availability checks, and follow every order from kitchen preparation
+          to courier handoff.
+        </p>
+      </div>
+
+      <!-- Search & Open Filter Controls -->
+      <div class="space-y-3">
+        <div class="flex flex-col gap-2.5 sm:flex-row">
+          <div class="relative flex-1">
+            <input
+              type="search"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+              placeholder="Search restaurants, cuisines, or streets…"
+              aria-label="Search restaurants"
+              class="w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-4 py-2.5 text-sm text-[#231B16] placeholder:text-[#6B5B4E]/70 focus:border-[#C2522D] focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            (click)="openOnly.set(!openOnly())"
+            class="rounded-lg border px-4 py-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            [class]="
+              openOnly()
+                ? 'border-[#C2522D] bg-[#FAEDE8] text-[#A64120]'
+                : 'border-[#E4D9C8] bg-[#FAF7F2] text-[#6B5B4E] hover:text-[#231B16]'
+            "
+          >
+            {{ openOnly() ? "Showing Open Now" : "All Statuses" }}
+          </button>
+        </div>
+        <p class="text-xs text-[#6B5B4E]">
+          @if (cart.selectedAddress(); as addr) {
+            Delivering to
+            <span class="font-medium text-[#231B16]">{{ addr }}</span>
+            <span aria-hidden="true"> · </span>
+            <a routerLink="/profile" class="text-[#C2522D] hover:underline"
+              >Change address</a
+            >
+          } @else {
+            <a routerLink="/profile" class="text-[#C2522D] hover:underline"
+              >Set delivery address</a
+            >
+          }
+        </p>
+      </div>
+    </div>
+
+    <div class="lg:col-span-6">
+      <div
+        class="relative h-60 overflow-hidden rounded-xl border border-[#E4D9C8] bg-[#F3ECE1] lg:h-full lg:min-h-[280px]"
+      >
+        <img
+          [src]="heroImage"
+          alt="Editorial dining spread with handmade pasta, wood-fired pizza, and herb roasted chicken"
+          referrerPolicy="no-referrer"
+          class="h-full w-full object-cover"
+        />
+      </div>
+    </div>
+  </section>
+
+  @if (error(); as err) {
+    <app-error-banner
+      [error]="err"
+      (retry)="loadRestaurants()"
+      (dismiss)="error.set(null)"
+    />
+  }
+
+  <!-- Cuisine Filter Bar -->
+  <section class="space-y-6">
+    <div
+      class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div>
+        <h2 class="font-display text-2xl font-semibold text-[#231B16]">
+          Partner Restaurants
+        </h2>
+        <p class="text-xs text-[#6B5B4E]">
+          {{ filteredRestaurants().length }} kitchen(s) matching your selection
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        @if (auth.canManageCatalog()) {
+          <button
+            type="button"
+            (click)="openCreate()"
+            class="rounded-lg bg-[#C2522D] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#A64120] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            + Add Restaurant
+          </button>
+        }
+
+        <div
+          class="flex flex-wrap items-center gap-1 rounded-lg bg-[#F3ECE1] p-1"
+          role="tablist"
+          aria-label="Filter by cuisine"
+        >
+          @for (cuisine of cuisines(); track cuisine) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="selectedCuisine() === cuisine"
+              (click)="selectedCuisine.set(cuisine)"
+              class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              [class]="
+                selectedCuisine() === cuisine
+                  ? 'bg-[#FFFDF9] text-[#231B16] shadow-xs'
+                  : 'text-[#6B5B4E] hover:text-[#231B16]'
+              "
+            >
+              {{ cuisine }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading Skeletons -->
+    @if (loading()) {
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        @for (slot of [1, 2, 3, 4, 5, 6]; track slot) {
+          <div
+            class="overflow-hidden rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9]"
+          >
+            <div class="aspect-[4/3] w-full skeleton-shimmer"></div>
+            <div class="space-y-3 p-5">
+              <div class="h-4 w-2/3 rounded skeleton-shimmer"></div>
+              <div class="h-3 w-full rounded skeleton-shimmer"></div>
+              <div class="h-3 w-1/2 rounded skeleton-shimmer"></div>
+            </div>
+          </div>
+        }
+      </div>
+    } @else if (filteredRestaurants().length === 0) {
+      <div
+        class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-10 text-center"
+      >
+        <p class="font-display text-xl font-medium text-[#231B16]">
+          No matching restaurants found
+        </p>
+        <p class="mt-1.5 text-sm text-[#6B5B4E]">
+          Adjust your search text or switch cuisine filters to view available
+          kitchens.
+        </p>
+        <button
+          type="button"
+          (click)="resetFilters()"
+          class="mt-4 rounded-lg bg-[#C2522D] px-4 py-2 text-xs font-medium text-white hover:bg-[#A64120] cursor-pointer"
+        >
+          Reset Filters
+        </button>
+      </div>
+    } @else {
+      <!-- 3-Column Restaurant Grid -->
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        @for (rest of filteredRestaurants(); track rest.id) {
+          <article
+            class="group flex flex-col overflow-hidden rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] transition-transform duration-200 hover:-translate-y-0.5"
+          >
+            <a
+              [routerLink]="['/restaurants', rest.id]"
+              class="relative block aspect-[4/3] w-full overflow-hidden bg-[#F3ECE1] focus-visible:outline-2 focus-visible:outline-[#C2522D]"
+            >
+              @if (!brokenImages().has(rest.id)) {
+                <img
+                  [src]="getRestaurantImage(rest)"
+                  [alt]="rest.nom + ' — ' + rest.cuisine"
+                  referrerPolicy="no-referrer"
+                  (error)="markImageBroken(rest.id)"
+                  class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                />
+              } @else {
+                <div
+                  class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#F3ECE1] to-[#E9DEC9] p-6 text-center"
+                >
+                  <span
+                    class="font-mono-tabular text-xs font-medium text-[#6B5B4E]"
+                  >
+                    {{ rest.cuisine }}
+                  </span>
+                  <span
+                    class="mt-1 font-display text-2xl font-semibold text-[#231B16]"
+                  >
+                    {{ rest.nom }}
+                  </span>
+                </div>
+              }
+            </a>
+            <div class="flex flex-1 flex-col justify-between gap-4 p-5">
+              <div class="space-y-1.5">
+                <div class="flex items-baseline justify-between gap-3">
+                  <a
+                    [routerLink]="['/restaurants', rest.id]"
+                    class="font-display text-lg font-semibold text-[#231B16] group-hover:text-[#C2522D] transition-colors"
+                  >
+                    {{ rest.nom }}
+                  </a>
+                  <span
+                    class="font-mono-tabular text-xs font-semibold text-[#231B16] shrink-0"
+                  >
+                    ★ {{ rest.note.toFixed(1) }}
+                  </span>
+                </div>
+
+                <p class="text-xs text-[#6B5B4E]">
+                  <span>{{ rest.cuisine }}</span>
+                  <span aria-hidden="true"> · </span>
+                  <span>{{ rest.delaiEstime }}</span>
+                  <span aria-hidden="true"> · </span>
+                  <span class="font-mono-tabular">
+                    {{
+                      rest.fraisLivraison | currency: "EUR" : "symbol" : "1.2-2"
+                    }}
+                    delivery
+                  </span>
+                </p>
+
+                <p
+                  class="pt-1 text-sm leading-relaxed text-[#6B5B4E] line-clamp-2"
+                >
+                  {{ rest.description || rest.adresse }}
+                </p>
+              </div>
+
+              <div class="space-y-3 border-t border-[#E4D9C8] pt-3 text-xs">
+                <div class="flex items-center justify-between">
+                  <span
+                    class="font-medium"
+                    [class]="rest.ouvert ? 'text-[#2E6F40]' : 'text-[#B42318]'"
+                  >
+                    {{ rest.ouvert ? "Open for orders" : "Currently closed" }}
+                  </span>
+                  <a
+                    [routerLink]="['/restaurants', rest.id]"
+                    class="font-medium text-[#C2522D] hover:underline"
+                  >
+                    View Menu →
+                  </a>
+                </div>
+
+                @if (auth.canManageCatalog()) {
+                  <div
+                    class="flex items-center justify-between gap-2 border-t border-[#E4D9C8]/70 pt-2.5"
+                  >
+                    <button
+                      type="button"
+                      (click)="openEdit(rest)"
+                      class="rounded-md border border-[#E4D9C8] bg-[#FAF7F2] px-2.5 py-1 text-xs font-medium text-[#231B16] hover:border-[#C2522D] hover:text-[#C2522D] cursor-pointer"
+                    >
+                      Edit
+                    </button>
+
+                    @if (confirmDeleteId() === rest.id) {
+                      <div class="flex items-center gap-2">
+                        <button
+                          type="button"
+                          [disabled]="deletingId() === rest.id"
+                          (click)="removeRestaurant(rest.id)"
+                          class="rounded-md bg-[#B42318] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#911C13] disabled:opacity-50 cursor-pointer"
+                        >
+                          {{
+                            deletingId() === rest.id
+                              ? "Deleting…"
+                              : "Confirm Delete"
+                          }}
+                        </button>
+                        <button
+                          type="button"
+                          (click)="confirmDeleteId.set(null)"
+                          class="text-xs text-[#6B5B4E] hover:underline cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    } @else {
+                      <button
+                        type="button"
+                        [disabled]="deletingId() === rest.id"
+                        (click)="confirmDeleteId.set(rest.id)"
+                        class="rounded-md border border-[#F0C1BD] bg-[#FCECEB] px-2.5 py-1 text-xs font-medium text-[#B42318] hover:bg-[#F9DADA] disabled:opacity-50 cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Slide-Over Restaurant CRUD Drawer (ROLE_RESTAURATEUR / ROLE_ADMIN) -->
+  @if (auth.canManageCatalog() && editorOpen()) {
+    <div
+      class="fixed inset-0 z-50 flex justify-end bg-[#231B16]/35 backdrop-blur-[1px]"
+      (click)="closeEditor()"
+    >
+      <aside
+        class="flex h-full w-full max-w-lg flex-col border-l border-[#E4D9C8] bg-[#FFFDF9] overflow-y-auto"
+        (click)="$event.stopPropagation()"
+        aria-label="Restaurant Management Drawer"
+      >
+        <div
+          class="flex items-start justify-between gap-4 border-b border-[#E4D9C8] px-6 py-5"
+        >
+          <div>
+            <p class="text-xs font-medium text-[#C2522D]">
+              Catalog Management ({{ auth.primaryRoleLabel() }})
+            </p>
+            <h2 class="mt-1 font-display text-2xl font-semibold text-[#231B16]">
+              {{
+                editingRestaurantId()
+                  ? "Edit Restaurant #" + editingRestaurantId()
+                  : "Add Partner Restaurant"
+              }}
+            </h2>
+          </div>
+          <button
+            type="button"
+            (click)="closeEditor()"
+            class="rounded-lg border border-[#E4D9C8] px-3 py-1.5 text-xs font-medium text-[#6B5B4E] hover:bg-[#F3ECE1] hover:text-[#231B16] cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+
+        <div class="flex-1 space-y-5 p-6">
+          @if (formError(); as fErr) {
+            <app-error-banner
+              [error]="fErr"
+              [showRetry]="false"
+              (dismiss)="formError.set(null)"
+            />
+          }
+
+          <form
+            [formGroup]="restaurantForm"
+            (ngSubmit)="saveRestaurant()"
+            class="space-y-4"
+          >
+            <div>
+              <label
+                for="rest-nom"
+                class="block text-xs font-semibold text-[#231B16]"
+              >
+                Restaurant Name (nom)
+              </label>
+              <input
+                id="rest-nom"
+                type="text"
+                formControlName="nom"
+                placeholder="Maison Montmartre"
+                class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+              />
+              @if (
+                restaurantForm.controls.nom.invalid &&
+                restaurantForm.controls.nom.touched
+              ) {
+                <p class="mt-1 text-xs text-[#B42318]">
+                  Name is required (minimum 2 characters).
+                </p>
+              }
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  for="rest-cuisine"
+                  class="block text-xs font-semibold text-[#231B16]"
+                >
+                  Cuisine / Category (categorie)
+                </label>
+                <input
+                  id="rest-cuisine"
+                  type="text"
+                  formControlName="cuisine"
+                  placeholder="Bistro Français"
+                  class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+                />
+                @if (
+                  restaurantForm.controls.cuisine.invalid &&
+                  restaurantForm.controls.cuisine.touched
+                ) {
+                  <p class="mt-1 text-xs text-[#B42318]">
+                    Cuisine or category is required.
+                  </p>
+                }
+              </div>
+
+              <div>
+                <label
+                  for="rest-tel"
+                  class="block text-xs font-semibold text-[#231B16]"
+                >
+                  Telephone (telephone)
+                </label>
+                <input
+                  id="rest-tel"
+                  type="tel"
+                  formControlName="telephone"
+                  placeholder="+33 1 42 55 81 10"
+                  class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 font-mono-tabular text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div class="sm:col-span-2">
+                <label
+                  for="rest-adresse"
+                  class="block text-xs font-semibold text-[#231B16]"
+                >
+                  Street Address (adresse)
+                </label>
+                <input
+                  id="rest-adresse"
+                  type="text"
+                  formControlName="adresse"
+                  placeholder="14 Rue Lepic, 75018 Paris"
+                  class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+                />
+                @if (
+                  restaurantForm.controls.adresse.invalid &&
+                  restaurantForm.controls.adresse.touched
+                ) {
+                  <p class="mt-1 text-xs text-[#B42318]">
+                    Street address is required.
+                  </p>
+                }
+              </div>
+
+              <div>
+                <label
+                  for="rest-fee"
+                  class="block text-xs font-semibold text-[#231B16]"
+                >
+                  Delivery Fee (€)
+                </label>
+                <input
+                  id="rest-fee"
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  formControlName="fraisLivraison"
+                  class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 font-mono-tabular text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                for="rest-desc"
+                class="block text-xs font-semibold text-[#231B16]"
+              >
+                Description
+              </label>
+              <textarea
+                id="rest-desc"
+                rows="3"
+                formControlName="description"
+                placeholder="Wood-fired seasonal specialties prepared to order."
+                class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+              ></textarea>
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-[#231B16]">
+                Active Status (actif)
+              </span>
+              <button
+                type="button"
+                (click)="toggleFormOpenState()"
+                class="mt-1.5 w-full rounded-lg border px-4 py-2.5 text-left text-xs font-medium cursor-pointer transition-colors"
+                [class]="
+                  restaurantForm.controls.ouvert.value
+                    ? 'border-[#2E6F40] bg-[#EEF4EF] text-[#2E6F40]'
+                    : 'border-[#B42318] bg-[#FCECEB] text-[#B42318]'
+                "
+              >
+                {{
+                  restaurantForm.controls.ouvert.value
+                    ? "actif = true · Open for orders"
+                    : "actif = false · Closed"
+                }}
+              </button>
+            </div>
+
+            <div
+              class="flex items-center justify-end gap-3 border-t border-[#E4D9C8] pt-4"
+            >
+              <button
+                type="button"
+                (click)="closeEditor()"
+                class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-4 py-2.5 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                [disabled]="saving() || restaurantForm.invalid"
+                class="rounded-lg bg-[#C2522D] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#A64120] disabled:opacity-50 cursor-pointer"
+              >
+                {{
+                  saving()
+                    ? "Saving…"
+                    : editingRestaurantId()
+                      ? "Save Restaurant Changes"
+                      : "Create Restaurant"
+                }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </aside>
+    </div>
+  }
+</div>

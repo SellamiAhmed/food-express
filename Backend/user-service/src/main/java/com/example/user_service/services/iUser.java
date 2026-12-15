@@ -8,6 +8,8 @@ import java.util.Optional;
 
 public interface iUser {
 
+    User registerUser(User user);
+
     User addUser(User user);
 
     List<User> getAllUsers();

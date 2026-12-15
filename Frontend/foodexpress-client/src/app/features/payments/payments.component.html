@@ -1,0 +1,487 @@
+<div class="route-enter space-y-8">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="space-y-1.5">
+      <p class="text-xs font-medium text-[#C2522D]">Payment Service Ledger</p>
+      <h1 class="headline-balance font-display text-3xl font-semibold text-[#231B16] sm:text-4xl">
+        Payments &amp; Settlement States
+      </h1>
+      <p class="text-sm text-[#6B5B4E]">
+        Track, update, and reconcile <code class="font-mono-tabular">EN_LIGNE_SIMULE</code>,
+        <code class="font-mono-tabular">CARTE</code>, and
+        <code class="font-mono-tabular">ESPECES</code> settlements per order.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <button
+        type="button"
+        (click)="loadPayments()"
+        class="rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-4 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] transition-colors cursor-pointer"
+      >
+        Refresh Ledger
+      </button>
+      <button
+        type="button"
+        (click)="toggleCreatePanel()"
+        class="rounded-lg bg-[#C2522D] px-4 py-2 text-xs font-medium text-white hover:bg-[#A64120] transition-colors cursor-pointer"
+      >
+        {{ showCreatePanel() ? 'Close Payment Form' : '+ Record / Simulate Payment' }}
+      </button>
+    </div>
+  </div>
+
+  @if (error(); as err) {
+    <app-error-banner
+      [error]="err"
+      (retry)="loadPayments()"
+      (dismiss)="error.set(null)"
+    />
+  }
+
+  <!-- Record / Simulate Payment Form -->
+  @if (showCreatePanel()) {
+    <section class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 space-y-4">
+      <div class="flex items-start justify-between gap-4 border-b border-[#E4D9C8] pb-3">
+        <div>
+          <h2 class="font-display text-xl font-semibold text-[#231B16]">
+            Record / Simulate Payment (POST /api/paiements)
+          </h2>
+          <p class="mt-0.5 text-xs text-[#6B5B4E]">
+            Create a payment for an existing order. Duplicate payments for the same
+            <code class="font-mono-tabular">commandeId</code> return HTTP 409 Conflict.
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="toggleCreatePanel()"
+          class="rounded-lg border border-[#E4D9C8] px-3 py-1.5 text-xs font-medium text-[#6B5B4E] hover:bg-[#F3ECE1] cursor-pointer"
+        >
+          Cancel
+        </button>
+      </div>
+
+      @if (createError(); as cErr) {
+        <app-error-banner
+          [error]="cErr"
+          [showRetry]="false"
+          (dismiss)="createError.set(null)"
+        />
+      }
+
+      <form
+        [formGroup]="createForm"
+        (ngSubmit)="submitCreatePayment()"
+        class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <div>
+          <label for="ledger-commande-id" class="block text-xs font-semibold text-[#231B16]">
+            Order ID (commandeId)
+          </label>
+          <input
+            id="ledger-commande-id"
+            type="number"
+            formControlName="commandeId"
+            class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-2 font-mono-tabular text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="ledger-client-id" class="block text-xs font-semibold text-[#231B16]">
+            Client ID (clientId)
+          </label>
+          <input
+            id="ledger-client-id"
+            type="number"
+            formControlName="clientId"
+            class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-2 font-mono-tabular text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="ledger-montant" class="block text-xs font-semibold text-[#231B16]">
+            Amount (montant EUR)
+          </label>
+          <input
+            id="ledger-montant"
+            type="number"
+            step="0.01"
+            formControlName="montant"
+            class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-2 font-mono-tabular text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="ledger-type" class="block text-xs font-semibold text-[#231B16]">
+            Method (type)
+          </label>
+          <select
+            id="ledger-type"
+            formControlName="type"
+            class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-2 font-mono-tabular text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+          >
+            @for (t of paymentTypes; track t) {
+              <option [value]="t">{{ t }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
+          <button
+            type="submit"
+            [disabled]="creatingPayment() || createForm.invalid"
+            class="rounded-lg bg-[#C2522D] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#A64120] disabled:opacity-50 transition-colors cursor-pointer"
+          >
+            @if (creatingPayment()) {
+              Recording Payment…
+            } @else {
+              Submit Payment ·
+              {{ createForm.controls.montant.value | currency : 'EUR' : 'symbol' : '1.2-2' }}
+            }
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <!-- Summary Strip -->
+  <section class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-5">
+      <p class="text-xs text-[#6B5B4E]">Settled (ACCEPTE / PAYE)</p>
+      <p class="mt-1 font-mono-tabular text-2xl font-semibold text-[#2E6F40]">
+        {{ settledTotal() | currency : 'EUR' : 'symbol' : '1.2-2' }}
+      </p>
+    </div>
+    <div class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-5">
+      <p class="text-xs text-[#6B5B4E]">Pending Collection (EN_ATTENTE)</p>
+      <p class="mt-1 font-mono-tabular text-2xl font-semibold text-[#B46914]">
+        {{ pendingTotal() | currency : 'EUR' : 'symbol' : '1.2-2' }}
+      </p>
+    </div>
+    <div class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-5">
+      <p class="text-xs text-[#6B5B4E]">Refunded / Failed (ECHOUE / REMBOURSE)</p>
+      <p class="mt-1 font-mono-tabular text-2xl font-semibold text-[#231B16]">
+        {{ exceptionCount() }} transaction(s)
+      </p>
+    </div>
+  </section>
+
+  <!-- Filters & Order Lookup -->
+  <section class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div class="flex flex-wrap items-center gap-1 rounded-lg bg-[#F3ECE1] p-1">
+      @for (tab of tabs; track tab.value) {
+        <button
+          type="button"
+          (click)="activeTab.set(tab.value)"
+          class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+          [class]="
+            activeTab() === tab.value
+              ? 'bg-[#FFFDF9] text-[#231B16] shadow-xs'
+              : 'text-[#6B5B4E] hover:text-[#231B16]'
+          "
+        >
+          {{ tab.label }}
+        </button>
+      }
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <input
+        type="search"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        placeholder="Search Order #, Client #, or Payment #…"
+        aria-label="Search payments"
+        class="w-full rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-4 py-2 text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none sm:w-64"
+      />
+      @if (numericSearchOrderId(); as orderId) {
+        <button
+          type="button"
+          [disabled]="lookupLoading()"
+          (click)="lookupOrderPayment()"
+          class="rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-3.5 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+        >
+          {{ lookupLoading() ? 'Looking up…' : 'Lookup Order #' + orderId }}
+        </button>
+      }
+    </div>
+  </section>
+
+  @if (lookupNotice(); as note) {
+    <div class="flex items-center justify-between gap-3 rounded-xl border border-[#E4D9C8] bg-[#FAF7F2] px-4 py-3 text-xs text-[#231B16]">
+      <span>{{ note }}</span>
+      <button
+        type="button"
+        (click)="lookupNotice.set(null)"
+        class="text-[#6B5B4E] hover:text-[#231B16] cursor-pointer"
+      >
+        Dismiss
+      </button>
+    </div>
+  }
+
+  <!-- Payment Records -->
+  @if (loading()) {
+    <div class="space-y-4">
+      @for (item of [1, 2, 3]; track item) {
+        <div class="h-36 rounded-2xl skeleton-shimmer"></div>
+      }
+    </div>
+  } @else if (filteredPayments().length === 0) {
+    <div class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-10 text-center space-y-3">
+      <p class="font-display text-xl font-medium text-[#231B16]">No matching payments</p>
+      <p class="text-sm text-[#6B5B4E]">
+        Place an order, pay directly from an order page, or record a payment to inspect transactions.
+      </p>
+      <div class="flex flex-wrap justify-center gap-2.5 pt-1">
+        @if (numericSearchOrderId(); as orderId) {
+          <button
+            type="button"
+            (click)="lookupOrderPayment()"
+            class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-4 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] cursor-pointer"
+          >
+            Check Gateway for Order #{{ orderId }}
+          </button>
+        }
+        <button
+          type="button"
+          (click)="activeTab.set('ALL'); searchQuery.set('')"
+          class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-4 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] cursor-pointer"
+        >
+          Reset Filters
+        </button>
+      </div>
+    </div>
+  } @else {
+    <div class="space-y-4">
+      @for (payment of filteredPayments(); track payment.id) {
+        <article class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono-tabular text-sm font-semibold text-[#231B16]">
+                  Payment #{{ payment.id }}
+                </span>
+                <span class="text-xs text-[#6B5B4E]">·</span>
+                <a
+                  [routerLink]="['/orders', payment.commandeId]"
+                  class="font-mono-tabular text-xs font-medium text-[#C2522D] hover:underline"
+                >
+                  Order #{{ payment.commandeId }}
+                </a>
+                @if (payment.clientId) {
+                  <span class="text-xs text-[#6B5B4E]">·</span>
+                  <span class="font-mono-tabular text-xs text-[#6B5B4E]">
+                    Client #{{ payment.clientId }}
+                  </span>
+                }
+                <span class="text-xs text-[#6B5B4E]">·</span>
+                <span class="font-mono-tabular text-xs font-medium text-[#231B16]">
+                  {{ payment.type || payment.modePaiement }}
+                </span>
+              </div>
+              <p class="text-xs text-[#6B5B4E]">
+                {{ explainState(payment) }}
+                @if (payment.datePaiement) {
+                  <span> · {{ payment.datePaiement | date : 'MMM d, HH:mm' }}</span>
+                }
+              </p>
+            </div>
+
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="font-mono-tabular text-base font-semibold text-[#231B16]">
+                {{ payment.montant | currency : 'EUR' : 'symbol' : '1.2-2' }}
+              </span>
+              <app-status-badge [status]="payment.statut" />
+            </div>
+          </div>
+
+          <app-lifecycle-tracker domain="payment" [currentStatus]="payment.statut" />
+
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#E4D9C8] pt-3 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                (click)="openEditPayment(payment)"
+                class="rounded-md border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-1.5 font-medium text-[#231B16] hover:border-[#C2522D] hover:text-[#C2522D] transition-colors cursor-pointer"
+              >
+                Edit
+              </button>
+
+              @if (confirmDeleteId() === payment.id) {
+                <span class="inline-flex items-center gap-2">
+                  <button
+                    type="button"
+                    [disabled]="deletingId() === payment.id"
+                    (click)="deletePayment(payment)"
+                    class="rounded-md bg-[#B42318] px-3 py-1.5 font-semibold text-white hover:bg-[#911C13] disabled:opacity-50 cursor-pointer"
+                  >
+                    {{ deletingId() === payment.id ? 'Deleting…' : 'Confirm Delete' }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="confirmDeleteId.set(null)"
+                    class="px-2 py-1.5 text-[#6B5B4E] hover:underline cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </span>
+              } @else {
+                <button
+                  type="button"
+                  [disabled]="deletingId() === payment.id"
+                  (click)="confirmDeleteId.set(payment.id)"
+                  class="rounded-md border border-[#F0C1BD] bg-[#FCECEB] px-3 py-1.5 font-medium text-[#B42318] hover:bg-[#F9DADA] disabled:opacity-50 cursor-pointer"
+                >
+                  Delete
+                </button>
+              }
+            </div>
+
+            <a
+              [routerLink]="['/orders', payment.commandeId]"
+              class="font-medium text-[#C2522D] hover:underline"
+            >
+              View Order #{{ payment.commandeId }} →
+            </a>
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  <!-- Slide-Over Edit Payment Drawer (PUT /api/paiements/{id} or PATCH fallback) -->
+  @if (editingPayment(); as target) {
+    <div
+      class="fixed inset-0 z-50 flex justify-end bg-[#231B16]/35 backdrop-blur-[1px]"
+      (click)="closeEditPayment()"
+    >
+      <aside
+        class="flex h-full w-full max-w-lg flex-col border-l border-[#E4D9C8] bg-[#FFFDF9] overflow-y-auto"
+        (click)="$event.stopPropagation()"
+        aria-label="Edit Payment Drawer"
+      >
+        <div class="flex items-start justify-between gap-4 border-b border-[#E4D9C8] px-6 py-5">
+          <div>
+            <p class="font-mono-tabular text-xs font-medium text-[#C2522D]">
+              Update Payment (PUT /api/paiements/{{ target.id }})
+            </p>
+            <h2 class="mt-1 font-display text-2xl font-semibold text-[#231B16]">
+              Edit Payment #{{ target.id }}
+            </h2>
+          </div>
+          <button
+            type="button"
+            (click)="closeEditPayment()"
+            class="rounded-lg border border-[#E4D9C8] px-3 py-1.5 text-xs font-medium text-[#6B5B4E] hover:bg-[#F3ECE1] hover:text-[#231B16] cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+
+        <div class="flex-1 space-y-5 p-6">
+          @if (editError(); as eErr) {
+            <app-error-banner
+              [error]="eErr"
+              [showRetry]="false"
+              (dismiss)="editError.set(null)"
+            />
+          }
+
+          <form [formGroup]="editForm" (ngSubmit)="submitEditPayment()" class="space-y-4">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label for="edit-commande-id" class="block text-xs font-semibold text-[#231B16]">
+                  Order ID (commandeId)
+                </label>
+                <input
+                  id="edit-commande-id"
+                  type="number"
+                  min="1"
+                  formControlName="commandeId"
+                  class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 font-mono-tabular text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="edit-client-id" class="block text-xs font-semibold text-[#231B16]">
+                  Client ID (clientId)
+                </label>
+                <input
+                  id="edit-client-id"
+                  type="number"
+                  min="1"
+                  formControlName="clientId"
+                  class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 font-mono-tabular text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="edit-montant" class="block text-xs font-semibold text-[#231B16]">
+                Amount (montant EUR)
+              </label>
+              <input
+                id="edit-montant"
+                type="number"
+                step="0.01"
+                min="0.01"
+                formControlName="montant"
+                class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 font-mono-tabular text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+              />
+              @if (editForm.controls.montant.invalid && editForm.controls.montant.touched) {
+                <p class="mt-1 text-xs text-[#B42318]">Amount must be greater than €0.00.</p>
+              }
+            </div>
+
+            <div>
+              <label for="edit-type" class="block text-xs font-semibold text-[#231B16]">
+                Payment Method (type)
+              </label>
+              <select
+                id="edit-type"
+                formControlName="type"
+                class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 font-mono-tabular text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+              >
+                @for (t of paymentTypes; track t) {
+                  <option [value]="t">{{ t }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label for="edit-statut" class="block text-xs font-semibold text-[#231B16]">
+                Settlement Status (statut)
+              </label>
+              <select
+                id="edit-statut"
+                formControlName="statut"
+                class="mt-1.5 w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3.5 py-2.5 font-mono-tabular text-sm text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+              >
+                @for (st of paymentStatuses; track st) {
+                  <option [value]="st">{{ st }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 border-t border-[#E4D9C8] pt-4">
+              <button
+                type="button"
+                (click)="closeEditPayment()"
+                class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-4 py-2.5 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                [disabled]="updatingPayment() || editForm.invalid"
+                class="rounded-lg bg-[#C2522D] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#A64120] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {{ updatingPayment() ? 'Saving…' : 'Save Payment Changes' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </aside>
+    </div>
+  }
+</div>
