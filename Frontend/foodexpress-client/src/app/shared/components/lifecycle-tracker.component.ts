@@ -1,9 +1,9 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input } from "@angular/core";
 import {
   StatutCommande,
   StatutLivraison,
   StatutPaiement,
-} from '../../core/models/foodexpress.models';
+} from "../../core/models/foodexpress.models";
 
 export interface LifecycleStep {
   code: string;
@@ -11,28 +11,28 @@ export interface LifecycleStep {
 }
 
 const ORDER_STEPS: LifecycleStep[] = [
-  { code: 'CREEE', label: 'Created' },
-  { code: 'CONFIRMEE', label: 'Confirmed' },
-  { code: 'EN_PREPARATION', label: 'Kitchen' },
-  { code: 'PRETE', label: 'Ready' },
-  { code: 'EN_LIVRAISON', label: 'Transit' },
-  { code: 'LIVREE', label: 'Delivered' },
+  { code: "CREEE", label: "Created" },
+  { code: "CONFIRMEE", label: "Confirmed" },
+  { code: "EN_PREPARATION", label: "Kitchen" },
+  { code: "PRETE", label: "Ready" },
+  { code: "EN_LIVRAISON", label: "Transit" },
+  { code: "LIVREE", label: "Delivered" },
 ];
 
 const DELIVERY_STEPS: LifecycleStep[] = [
-  { code: 'EN_ATTENTE', label: 'Awaiting Courier' },
-  { code: 'ASSIGNEE', label: 'Assigned' },
-  { code: 'RECUPEREE', label: 'Picked Up' },
-  { code: 'LIVREE', label: 'Delivered' },
+  { code: "EN_ATTENTE", label: "Awaiting Courier" },
+  { code: "ASSIGNEE", label: "Assigned" },
+  { code: "EN_COURS", label: "In Transit" },
+  { code: "LIVREE", label: "Delivered" },
 ];
 
 const PAYMENT_STEPS: LifecycleStep[] = [
-  { code: 'EN_ATTENTE', label: 'Pending' },
-  { code: 'ACCEPTE', label: 'Accepted / Settled' },
+  { code: "EN_ATTENTE", label: "Pending" },
+  { code: "ACCEPTE", label: "Accepted / Settled" },
 ];
 
 @Component({
-  selector: 'app-lifecycle-tracker',
+  selector: "app-lifecycle-tracker",
   standalone: true,
   template: `
     @if (isTerminalBranch()) {
@@ -46,17 +46,28 @@ const PAYMENT_STEPS: LifecycleStep[] = [
       >
         <span class="font-semibold">{{ currentStatus() }}</span>
         <span class="text-xs opacity-90">
-          @if (currentStatus() === 'ANNULEE') {
-            Order cancelled before completion; settled card charges move to REMBOURSE.
-          } @else if (currentStatus() === 'ECHOUE') {
-            Payment failed authorization and requires retry or cash-on-delivery fallback.
+          @if (currentStatus() === "ANNULEE") {
+            @if (domain() === "delivery") {
+              Delivery cancelled before completion.
+            } @else {
+              Order cancelled before completion; settled card charges move to
+              REMBOURSE.
+            }
+          } @else if (currentStatus() === "ECHOUE") {
+            Payment failed authorization and requires retry or cash-on-delivery
+            fallback.
           } @else {
             Payment refunded back to customer method.
           }
         </span>
       </div>
     } @else {
-      <ol class="grid gap-2" [style.grid-template-columns]="'repeat(' + steps().length + ', minmax(0, 1fr))'">
+      <ol
+        class="grid gap-2"
+        [style.grid-template-columns]="
+          'repeat(' + steps().length + ', minmax(0, 1fr))'
+        "
+      >
         @for (step of steps(); track step.code; let idx = $index) {
           <li class="flex flex-col gap-1.5 min-w-0">
             <div class="flex items-center gap-1.5">
@@ -80,7 +91,9 @@ const PAYMENT_STEPS: LifecycleStep[] = [
               >
                 {{ step.label }}
               </span>
-              <span class="hidden sm:block truncate font-mono-tabular text-[10px] text-[#6B5B4E]">
+              <span
+                class="hidden sm:block truncate font-mono-tabular text-[10px] text-[#6B5B4E]"
+              >
                 {{ step.code }}
               </span>
             </div>
@@ -91,27 +104,30 @@ const PAYMENT_STEPS: LifecycleStep[] = [
   `,
 })
 export class LifecycleTrackerComponent {
-  readonly domain = input<'order' | 'delivery' | 'payment'>('order');
+  readonly domain = input<"order" | "delivery" | "payment">("order");
   readonly currentStatus = input.required<
     StatutCommande | StatutLivraison | StatutPaiement
   >();
 
   readonly steps = computed(() => {
     const kind = this.domain();
-    if (kind === 'delivery') return DELIVERY_STEPS;
-    if (kind === 'payment') return PAYMENT_STEPS;
+    if (kind === "delivery") return DELIVERY_STEPS;
+    if (kind === "payment") return PAYMENT_STEPS;
     return ORDER_STEPS;
   });
 
   readonly isTerminalBranch = computed(() => {
     const s = this.currentStatus();
-    return s === 'ANNULEE' || s === 'ECHOUE' || s === 'REMBOURSE';
+    return s === "ANNULEE" || s === "ECHOUE" || s === "REMBOURSE";
   });
 
   readonly activeIndex = computed(() => {
     const list = this.steps();
     const status = this.currentStatus();
-    if (this.domain() === 'payment' && (status === 'PAYE' || status === 'ACCEPTE')) {
+    if (
+      this.domain() === "payment" &&
+      (status === "PAYE" || status === "ACCEPTE")
+    ) {
       return list.length - 1;
     }
     const idx = list.findIndex((item) => item.code === status);

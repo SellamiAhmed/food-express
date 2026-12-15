@@ -11,7 +11,7 @@ public class Livreur {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private Long utilisateurId;
+    private Long clientid;
 
     @Enumerated(EnumType.STRING)
     private TypeVehicule typeVehicule;
@@ -33,12 +33,12 @@ public class Livreur {
         this.id = id;
     }
 
-    public Long getUtilisateurId() {
-        return utilisateurId;
+    public Long getclientid() {
+        return clientid;
     }
 
-    public void setUtilisateurId(Long utilisateurId) {
-        this.utilisateurId = utilisateurId;
+    public void setclientid(Long utilisateurId) {
+        this.clientid = utilisateurId;
     }
 
     public TypeVehicule getTypeVehicule() {

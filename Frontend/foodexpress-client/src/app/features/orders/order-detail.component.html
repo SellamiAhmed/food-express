@@ -23,17 +23,25 @@
     </div>
   } @else {
     @if (order(); as ord) {
-      <section class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 sm:p-8 space-y-6">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <section
+        class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 sm:p-8 space-y-6"
+      >
+        <div
+          class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+        >
           <div class="space-y-1.5">
-            <p class="font-mono-tabular text-xs font-medium text-[#C2522D]">
-              Order #{{ ord.id }} · Client #{{ ord.clientId }}
+            <p class="text-xs font-medium text-[#C2522D]">
+              Placed {{ ord.dateCreation | date: "medium" }} ·
+              {{ ord.adresseLivraison }}
             </p>
             <h1 class="font-display text-3xl font-semibold text-[#231B16]">
               {{ ord.restaurantNom }}
             </h1>
             <p class="text-xs text-[#6B5B4E]">
-              Placed {{ ord.dateCreation | date : 'medium' }} · {{ ord.adresseLivraison }}
+              Customer:
+              <span class="font-medium text-[#231B16]">{{
+                auth.user()?.username || auth.primaryRoleLabel()
+              }}</span>
             </p>
             @if (ord.notes) {
               <p class="text-xs text-[#6B5B4E]">
@@ -61,7 +69,7 @@
                     (click)="deleteOrCancelCurrentOrder()"
                     class="rounded-lg bg-[#B42318] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#911C13] disabled:opacity-50 cursor-pointer"
                   >
-                    {{ deleting() ? 'Removing…' : 'Confirm Delete' }}
+                    {{ deleting() ? "Removing…" : "Confirm Delete" }}
                   </button>
                   <button
                     type="button"
@@ -78,7 +86,9 @@
                   (click)="confirmDelete.set(true)"
                   class="rounded-lg border border-[#F0C1BD] bg-[#FCECEB] px-3.5 py-2 text-xs font-medium text-[#B42318] hover:bg-[#F9DADA] disabled:opacity-50 cursor-pointer"
                 >
-                  {{ ord.statut === 'ANNULEE' ? 'Delete Order' : 'Cancel / Delete Order' }}
+                  {{
+                    ord.statut === "ANNULEE" ? "Delete Order" : "Cancel Order"
+                  }}
                 </button>
               }
             }
@@ -89,10 +99,10 @@
         <app-lifecycle-tracker domain="order" [currentStatus]="ord.statut" />
 
         @if (transitions().length > 0) {
-          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#E4D9C8] pt-4">
-            <span class="text-xs text-[#6B5B4E]">
-              Role <span class="font-semibold text-[#231B16]">{{ auth.primaryRoleLabel() }}</span> lifecycle controls:
-            </span>
+          <div
+            class="flex flex-wrap items-center justify-between gap-3 border-t border-[#E4D9C8] pt-4"
+          >
+            <span class="text-xs text-[#6B5B4E]"> Available actions: </span>
             <div class="flex flex-wrap gap-2">
               @for (action of transitions(); track action.nextStatus) {
                 <button
@@ -115,17 +125,21 @@
       </section>
 
       <section class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 lg:col-span-8">
+        <div
+          class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 lg:col-span-8"
+        >
           <h2 class="font-display text-xl font-semibold text-[#231B16]">
-            Line Items (LigneCommande)
+            Order Items
           </h2>
           <div class="mt-4 overflow-x-auto">
             <table class="w-full text-left text-sm">
               <thead>
-                <tr class="border-b border-[#E4D9C8] text-xs font-semibold text-[#6B5B4E]">
-                  <th class="py-2.5 pr-4">Product</th>
+                <tr
+                  class="border-b border-[#E4D9C8] text-xs font-semibold text-[#6B5B4E]"
+                >
+                  <th class="py-2.5 pr-4">Item</th>
                   <th class="py-2.5 px-3 text-right">Qty</th>
-                  <th class="py-2.5 px-3 text-right">Unit Price</th>
+                  <th class="py-2.5 px-3 text-right">Price</th>
                   <th class="py-2.5 pl-3 text-right">Subtotal</th>
                 </tr>
               </thead>
@@ -134,18 +148,25 @@
                   <tr class="h-11">
                     <td class="py-2.5 pr-4 font-medium text-[#231B16]">
                       {{ line.nomProduit }}
-                      <span class="ml-1 font-mono-tabular text-xs text-[#6B5B4E]">
-                        #{{ line.produitId }}
-                      </span>
                     </td>
-                    <td class="py-2.5 px-3 text-right font-mono-tabular text-[#231B16]">
+                    <td
+                      class="py-2.5 px-3 text-right font-mono-tabular text-[#231B16]"
+                    >
                       {{ line.quantite }}
                     </td>
-                    <td class="py-2.5 px-3 text-right font-mono-tabular text-[#6B5B4E]">
-                      {{ line.prixUnitaire | currency : 'EUR' : 'symbol' : '1.2-2' }}
+                    <td
+                      class="py-2.5 px-3 text-right font-mono-tabular text-[#6B5B4E]"
+                    >
+                      {{
+                        line.prixUnitaire | currency: "EUR" : "symbol" : "1.2-2"
+                      }}
                     </td>
-                    <td class="py-2.5 pl-3 text-right font-mono-tabular font-semibold text-[#231B16]">
-                      {{ line.sousTotal | currency : 'EUR' : 'symbol' : '1.2-2' }}
+                    <td
+                      class="py-2.5 pl-3 text-right font-mono-tabular font-semibold text-[#231B16]"
+                    >
+                      {{
+                        line.sousTotal | currency: "EUR" : "symbol" : "1.2-2"
+                      }}
                     </td>
                   </tr>
                 }
@@ -154,9 +175,13 @@
           </div>
         </div>
 
-        <aside class="space-y-4 rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 lg:col-span-4">
+        <aside
+          class="space-y-4 rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-6 lg:col-span-4"
+        >
           <div class="flex items-center justify-between gap-2">
-            <h2 class="font-display text-xl font-semibold text-[#231B16]">Settlement &amp; Dispatch</h2>
+            <h2 class="font-display text-xl font-semibold text-[#231B16]">
+              Payment Summary
+            </h2>
             @if (payment(); as pay) {
               <app-status-badge [status]="pay.statut" [compact]="true" />
             }
@@ -164,23 +189,23 @@
 
           <div class="space-y-3 text-xs">
             <div class="flex justify-between">
-              <span class="text-[#6B5B4E]">Order Reference (commandeId)</span>
-              <span class="font-mono-tabular font-semibold text-[#231B16]">#{{ ord.id }}</span>
-            </div>
-            <div class="flex justify-between">
               <span class="text-[#6B5B4E]">Payment Method</span>
-              <span class="font-mono-tabular font-semibold text-[#231B16]">{{ ord.modePaiement }}</span>
+              <span class="font-medium text-[#231B16]">{{
+                ord.modePaiement
+              }}</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-[#6B5B4E]">Items Total</span>
+              <span class="text-[#6B5B4E]">Items Subtotal</span>
               <span class="font-mono-tabular text-[#231B16]">
-                {{ linesSubtotal() | currency : 'EUR' : 'symbol' : '1.2-2' }}
+                {{ linesSubtotal() | currency: "EUR" : "symbol" : "1.2-2" }}
               </span>
             </div>
-            <div class="flex justify-between border-t border-[#E4D9C8] pt-3 text-sm font-semibold text-[#231B16]">
-              <span>Order Total (montantTotal)</span>
+            <div
+              class="flex justify-between border-t border-[#E4D9C8] pt-3 text-sm font-semibold text-[#231B16]"
+            >
+              <span>Total</span>
               <span class="font-mono-tabular">
-                {{ ord.montantTotal | currency : 'EUR' : 'symbol' : '1.2-2' }}
+                {{ ord.montantTotal | currency: "EUR" : "symbol" : "1.2-2" }}
               </span>
             </div>
           </div>
@@ -199,26 +224,28 @@
               <div class="h-24 rounded-xl skeleton-shimmer"></div>
             } @else {
               @if (payment(); as pay) {
-                <div class="rounded-xl border border-[#C5DEC9] bg-[#EEF4EF] p-4 space-y-2.5 text-xs">
+                <div
+                  class="rounded-xl border border-[#C5DEC9] bg-[#EEF4EF] p-4 space-y-2.5 text-xs"
+                >
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-mono-tabular font-semibold text-[#231B16]">
-                      Payment #{{ pay.id }}
+                    <span class="font-semibold text-[#231B16]">
+                      Payment Receipt
                     </span>
                     <app-status-badge [status]="pay.statut" />
                   </div>
                   <div class="flex justify-between text-[#2E6F40]">
-                    <span>Type</span>
-                    <span class="font-mono-tabular font-semibold">{{ pay.type }}</span>
+                    <span>Method</span>
+                    <span class="font-semibold">{{ pay.type }}</span>
                   </div>
                   <div class="flex justify-between text-[#2E6F40]">
-                    <span>Settled Amount</span>
+                    <span>Amount Paid</span>
                     <span class="font-mono-tabular font-semibold">
-                      {{ pay.montant | currency : 'EUR' : 'symbol' : '1.2-2' }}
+                      {{ pay.montant | currency: "EUR" : "symbol" : "1.2-2" }}
                     </span>
                   </div>
                   @if (pay.datePaiement) {
                     <p class="text-[11px] text-[#2E6F40]/85">
-                      Recorded {{ pay.datePaiement | date : 'medium' }}
+                      Paid on {{ pay.datePaiement | date: "medium" }}
                     </p>
                   }
                   <a
@@ -226,17 +253,22 @@
                     [queryParams]="{ commandeId: ord.id }"
                     class="mt-1 inline-flex w-full items-center justify-center rounded-lg border border-[#C5DEC9] bg-[#FFFDF9] px-3 py-2 font-medium text-[#231B16] hover:bg-[#FAF7F2] transition-colors"
                   >
-                    View Transaction in /payments →
+                    View Payment History →
                   </a>
                 </div>
               } @else {
-                <div class="rounded-xl border border-[#E4D9C8] bg-[#FAF7F2] p-4 space-y-3">
+                <div
+                  class="rounded-xl border border-[#E4D9C8] bg-[#FAF7F2] p-4 space-y-3"
+                >
                   <div>
                     <p class="text-xs font-semibold text-[#231B16]">
-                      Pay Order (POST /api/paiements)
+                      Complete Payment
                     </p>
                     <p class="mt-0.5 text-[11px] text-[#6B5B4E]">
-                      No payment recorded yet for Order #{{ ord.id }}. Submit payment below.
+                      Select a payment method to settle
+                      {{
+                        ord.montantTotal | currency: "EUR" : "symbol" : "1.2-2"
+                      }}.
                     </p>
                   </div>
 
@@ -245,56 +277,11 @@
                     (ngSubmit)="submitOrderPayment()"
                     class="space-y-3"
                   >
-                    <div class="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label
-                          for="pay-commande-id"
-                          class="block text-[11px] font-semibold text-[#6B5B4E]"
-                        >
-                          commandeId
-                        </label>
-                        <input
-                          id="pay-commande-id"
-                          type="number"
-                          formControlName="commandeId"
-                          class="mt-1 w-full rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-2.5 py-1.5 font-mono-tabular text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          for="pay-client-id"
-                          class="block text-[11px] font-semibold text-[#6B5B4E]"
-                        >
-                          clientId
-                        </label>
-                        <input
-                          id="pay-client-id"
-                          type="number"
-                          formControlName="clientId"
-                          class="mt-1 w-full rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-2.5 py-1.5 font-mono-tabular text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
                     <div>
-                      <label
-                        for="pay-montant"
+                      <span
                         class="block text-[11px] font-semibold text-[#6B5B4E]"
                       >
-                        montant (EUR)
-                      </label>
-                      <input
-                        id="pay-montant"
-                        type="number"
-                        step="0.01"
-                        formControlName="montant"
-                        class="mt-1 w-full rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-2.5 py-1.5 font-mono-tabular text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <span class="block text-[11px] font-semibold text-[#6B5B4E]">
-                        Payment Type
+                        Payment Method
                       </span>
                       <div class="mt-1.5 space-y-1.5">
                         @for (opt of paymentTypes; track opt.value) {
@@ -308,8 +295,10 @@
                                 : 'border-[#E4D9C8] bg-[#FFFDF9] text-[#6B5B4E] hover:text-[#231B16]'
                             "
                           >
-                            <span class="font-mono-tabular font-semibold">{{ opt.label }}</span>
-                            <span class="text-[11px] opacity-80">{{ opt.hint }}</span>
+                            <span class="font-medium">{{ opt.label }}</span>
+                            <span class="text-[11px] opacity-80">{{
+                              opt.hint
+                            }}</span>
                           </button>
                         }
                       </div>
@@ -323,8 +312,11 @@
                       @if (paymentSubmitting()) {
                         Processing Payment…
                       } @else {
-                        Pay Order ·
-                        {{ paymentForm.controls.montant.value | currency : 'EUR' : 'symbol' : '1.2-2' }}
+                        Pay
+                        {{
+                          ord.montantTotal
+                            | currency: "EUR" : "symbol" : "1.2-2"
+                        }}
                       }
                     </button>
                   </form>
@@ -339,7 +331,7 @@
               [queryParams]="{ commandeId: ord.id }"
               class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-2 text-center text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1]"
             >
-              View Payment →
+              Payment Ledger →
             </a>
             <a
               routerLink="/deliveries"

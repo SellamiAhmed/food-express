@@ -2,22 +2,34 @@
   <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div class="space-y-1.5">
       <p class="text-xs font-medium text-[#C2522D]">Courier Dispatch</p>
-      <h1 class="headline-balance font-display text-3xl font-semibold text-[#231B16] sm:text-4xl">
+      <h1
+        class="headline-balance font-display text-3xl font-semibold text-[#231B16] sm:text-4xl"
+      >
         Deliveries &amp; Courier Tracking
       </h1>
       <p class="text-sm text-[#6B5B4E]">
-        Assign couriers, verify <code class="font-mono-tabular">adresseLivraison</code>, and advance
-        handoff stages (<code class="font-mono-tabular">EN_ATTENTE → ASSIGNEE → RECUPEREE → LIVREE</code>).
+        Dispatch orders to available couriers and advance handoff stages (<code
+          class="font-mono-tabular"
+          >ASSIGNEE → EN_COURS → LIVREE</code
+        >).
       </p>
     </div>
 
-    <button
-      type="button"
-      (click)="loadDeliveries()"
-      class="rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-4 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] transition-colors cursor-pointer shrink-0"
-    >
-      Refresh Dispatch
-    </button>
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <span
+        class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-2 font-mono-tabular text-xs text-[#6B5B4E]"
+      >
+        Available couriers:
+        <strong class="text-[#231B16]">{{ availableCourierCount() }}</strong>
+      </span>
+      <button
+        type="button"
+        (click)="loadDeliveries(); loadCouriers()"
+        class="rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-4 py-2 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] transition-colors cursor-pointer"
+      >
+        Refresh Dispatch
+      </button>
+    </div>
   </div>
 
   @if (error(); as err) {
@@ -28,8 +40,44 @@
     />
   }
 
+  <!-- Dispatch New Order (POST /api/livraisons/commande/{commandeId}) -->
+  <section
+    class="flex flex-col gap-3 rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-4 sm:flex-row sm:items-center sm:justify-between"
+  >
+    <div>
+      <p class="text-xs font-semibold text-[#231B16]">
+        Dispatch Order to Available Courier
+      </p>
+      <p class="text-xs text-[#6B5B4E]">
+        Verifies the order and automatically assigns the first available
+        courier.
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <input
+        type="number"
+        min="1"
+        [ngModel]="newOrderIdInput()"
+        (ngModelChange)="newOrderIdInput.set($event)"
+        placeholder="Order ID (e.g. 8)"
+        aria-label="Order ID to dispatch"
+        class="w-40 rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-2 font-mono-tabular text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none"
+      />
+      <button
+        type="button"
+        (click)="dispatchOrder()"
+        [disabled]="creating() || !newOrderIdInput()"
+        class="rounded-lg bg-[#C2522D] px-4 py-2 text-xs font-medium text-white hover:bg-[#A64120] disabled:opacity-50 cursor-pointer"
+      >
+        {{ creating() ? "Assigning…" : "Assign Delivery" }}
+      </button>
+    </div>
+  </section>
+
   <!-- Filters -->
-  <section class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <section
+    class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+  >
     <div class="flex flex-wrap items-center gap-1 rounded-lg bg-[#F3ECE1] p-1">
       @for (tab of tabs; track tab.value) {
         <button
@@ -51,7 +99,7 @@
       type="search"
       [ngModel]="searchQuery()"
       (ngModelChange)="searchQuery.set($event)"
-      placeholder="Search Order #, courier, or street…"
+      placeholder="Search by vehicle or status…"
       aria-label="Search deliveries"
       class="w-full rounded-lg border border-[#E4D9C8] bg-[#FFFDF9] px-4 py-2 text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none sm:w-72"
     />
@@ -65,45 +113,65 @@
       }
     </div>
   } @else if (filteredDeliveries().length === 0) {
-    <div class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-10 text-center">
-      <p class="font-display text-xl font-medium text-[#231B16]">No deliveries in this state</p>
+    <div
+      class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-10 text-center"
+    >
+      <p class="font-display text-xl font-medium text-[#231B16]">
+        No deliveries in this state
+      </p>
       <p class="mt-1 text-sm text-[#6B5B4E]">
-        New orders automatically appear here for courier dispatch once created.
+        Enter an Order ID above to assign an available courier and create a
+        delivery.
       </p>
     </div>
   } @else {
     <div class="space-y-4">
       @for (del of filteredDeliveries(); track del.id) {
-        <article class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-5 sm:p-6 space-y-4">
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <article
+          class="rounded-2xl border border-[#E4D9C8] bg-[#FFFDF9] p-5 sm:p-6 space-y-4"
+        >
+          <div
+            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+          >
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono-tabular text-sm font-semibold text-[#231B16]">
-                  Delivery #{{ del.id }}
-                </span>
-                <span class="text-xs text-[#6B5B4E]">·</span>
                 <a
                   [routerLink]="['/orders', del.commandeId]"
-                  class="font-mono-tabular text-xs font-medium text-[#C2522D] hover:underline"
+                  class="text-sm font-semibold text-[#231B16] hover:text-[#C2522D] hover:underline"
                 >
-                  Order #{{ del.commandeId }}
+                  Order Dispatch
                 </a>
                 <span class="text-xs text-[#6B5B4E]">·</span>
                 <span class="text-xs text-[#231B16]">
-                  @if (del.livreurNom) {
-                    Courier: <span class="font-semibold">{{ del.livreurNom }}</span>
+                  @if (del.livreur; as courier) {
+                    Courier
+                    <span class="font-mono-tabular text-[#6B5B4E]"
+                      >({{ courier.typeVehicule }})</span
+                    >
                   } @else {
                     <span class="text-[#B46914] font-medium">Unassigned</span>
                   }
                 </span>
               </div>
-              <p class="text-xs text-[#6B5B4E]">
-                <span>{{ del.adresseLivraison }}</span>
+              <p class="text-xs text-[#6B5B4E] font-mono-tabular">
+                @if (del.dateAffectation) {
+                  <span
+                    >Assigned
+                    {{ del.dateAffectation | date: "MMM d, HH:mm" }}</span
+                  >
+                }
                 @if (del.dateLivraison) {
                   <span aria-hidden="true"> · </span>
-                  <span class="font-mono-tabular">
-                    Delivered {{ del.dateLivraison | date : 'MMM d, HH:mm' }}
-                  </span>
+                  <span
+                    >Delivered
+                    {{ del.dateLivraison | date: "MMM d, HH:mm" }}</span
+                  >
+                }
+                @if (del.livreur; as courier) {
+                  <span aria-hidden="true"> · </span>
+                  <span
+                    >GPS ({{ courier.latitude }}, {{ courier.longitude }})</span
+                  >
                 }
               </p>
             </div>
@@ -111,149 +179,139 @@
             <app-status-badge [status]="del.statut" />
           </div>
 
-          <app-lifecycle-tracker domain="delivery" [currentStatus]="del.statut" />
+          <app-lifecycle-tracker
+            domain="delivery"
+            [currentStatus]="del.statut"
+          />
 
-          <div class="flex flex-col gap-3 border-t border-[#E4D9C8] pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <!-- Courier Assignment Selector -->
-            <div class="flex flex-wrap items-center gap-2">
-              <label [for]="'courier-' + del.id" class="text-xs text-[#6B5B4E]">
-                Assign courier:
-              </label>
-              @if (couriers().length > 0) {
-                <select
-                  [id]="'courier-' + del.id"
-                  [ngModel]="del.livreurId ?? 0"
-                  (ngModelChange)="assignCourier(del, $event)"
-                  [disabled]="del.statut === 'LIVREE' || updatingId() === del.id"
-                  class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-2.5 py-1.5 text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none disabled:opacity-60"
-                >
-                  <option [ngValue]="0" disabled>Select courier…</option>
-                  @for (c of couriers(); track c.id) {
-                    <option [ngValue]="c.id">{{ c.nom }} (#{{ c.id }})</option>
-                  }
-                </select>
-              } @else {
-                <div class="flex items-center gap-1.5">
-                  <input
-                    [id]="'courier-' + del.id"
-                    type="number"
-                    min="1"
-                    [ngModel]="manualCourierId()[del.id] || del.livreurId || ''"
-                    (ngModelChange)="setManualCourierInput(del.id, $event)"
-                    [disabled]="del.statut === 'LIVREE' || updatingId() === del.id"
-                    placeholder="Courier ID"
-                    class="w-24 rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-2.5 py-1.5 font-mono-tabular text-xs text-[#231B16] focus:border-[#C2522D] focus:outline-none disabled:opacity-60"
-                  />
-                  <button
-                    type="button"
-                    (click)="assignManualCourier(del)"
-                    [disabled]="del.statut === 'LIVREE' || updatingId() === del.id"
-                    class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-2.5 py-1.5 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] disabled:opacity-50 cursor-pointer"
-                  >
-                    Assign
-                  </button>
-                </div>
-              }
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              @if (del.statut === 'EN_ATTENTE' || del.statut === 'ASSIGNEE') {
-                <button
-                  type="button"
-                  [disabled]="updatingId() === del.id"
-                  (click)="advanceDelivery(del, 'RECUPEREE')"
-                  class="rounded-lg bg-[#C2522D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#A64120] cursor-pointer disabled:opacity-50"
-                >
-                  Confirm Pickup (RECUPEREE)
-                </button>
-              }
-              @if (del.statut === 'RECUPEREE') {
-                <button
-                  type="button"
-                  [disabled]="updatingId() === del.id"
-                  (click)="advanceDelivery(del, 'LIVREE')"
-                  class="rounded-lg bg-[#2E6F40] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#235731] cursor-pointer disabled:opacity-50"
-                >
-                  Mark Delivered (LIVREE)
-                </button>
-              }
+          <div
+            class="flex flex-wrap items-center justify-end gap-2 border-t border-[#E4D9C8] pt-3"
+          >
+            @if (del.statut === "ASSIGNEE") {
               <button
                 type="button"
-                (click)="session.inspectDelivery(del.id)"
-                class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-1.5 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] cursor-pointer"
+                [disabled]="updatingId() === del.id"
+                (click)="startDelivery(del)"
+                class="rounded-lg bg-[#C2522D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#A64120] cursor-pointer disabled:opacity-50"
               >
-                Inspect
+                Start Delivery (EN_COURS)
               </button>
-            </div>
+            }
+            @if (del.statut === "EN_COURS") {
+              <button
+                type="button"
+                [disabled]="updatingId() === del.id"
+                (click)="completeDelivery(del)"
+                class="rounded-lg bg-[#2E6F40] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#235731] cursor-pointer disabled:opacity-50"
+              >
+                Mark Delivered (LIVREE)
+              </button>
+            }
+            <button
+              type="button"
+              (click)="session.inspectDelivery(del.id)"
+              class="rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] px-3 py-1.5 text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1] cursor-pointer"
+            >
+              Inspect
+            </button>
           </div>
         </article>
       }
     </div>
   }
-
-  <!-- Slide-Over Delivery Inspector Drawer -->
-  @if (inspectedDelivery(); as insp) {
-    <div
-      class="fixed inset-0 z-50 flex justify-end bg-[#231B16]/35 backdrop-blur-[1px]"
-      (click)="session.inspectDelivery(null)"
-    >
-      <aside
-        class="flex h-full w-full max-w-md flex-col border-l border-[#E4D9C8] bg-[#FFFDF9] p-6 overflow-y-auto"
-        (click)="$event.stopPropagation()"
-        aria-label="Delivery Inspector"
-      >
-        <div class="flex items-start justify-between gap-4 border-b border-[#E4D9C8] pb-4">
-          <div>
-            <p class="font-mono-tabular text-xs font-medium text-[#C2522D]">
-              Delivery #{{ insp.id }}
-            </p>
-            <h2 class="mt-1 font-display text-2xl font-semibold text-[#231B16]">
-              Order #{{ insp.commandeId }} Dispatch
-            </h2>
-          </div>
-          <button
-            type="button"
-            (click)="session.inspectDelivery(null)"
-            class="rounded-lg border border-[#E4D9C8] px-3 py-1.5 text-xs font-medium text-[#6B5B4E] hover:bg-[#F3ECE1] hover:text-[#231B16] cursor-pointer"
-          >
-            Close
-          </button>
-        </div>
-
-        <div class="mt-5 flex-1 space-y-5">
-          <app-status-badge [status]="insp.statut" />
-          <app-lifecycle-tracker domain="delivery" [currentStatus]="insp.statut" />
-
-          <div class="space-y-3 rounded-xl border border-[#E4D9C8] bg-[#FAF7F2] p-4 text-xs">
-            <div>
-              <span class="text-[#6B5B4E]">Destination (adresseLivraison)</span>
-              <p class="mt-0.5 font-medium text-[#231B16]">{{ insp.adresseLivraison }}</p>
-            </div>
-            <div>
-              <span class="text-[#6B5B4E]">Assigned Courier</span>
-              <p class="mt-0.5 font-medium text-[#231B16]">
-                {{ insp.livreurNom ? insp.livreurNom + ' (#' + insp.livreurId + ')' : 'Not assigned yet' }}
-              </p>
-            </div>
-            <div>
-              <span class="text-[#6B5B4E]">Delivery Timestamp (dateLivraison)</span>
-              <p class="mt-0.5 font-mono-tabular font-medium text-[#231B16]">
-                {{ insp.dateLivraison ? (insp.dateLivraison | date : 'medium') : 'Pending completion' }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div class="border-t border-[#E4D9C8] pt-4">
-          <a
-            [routerLink]="['/orders', insp.commandeId]"
-            (click)="session.inspectDelivery(null)"
-            class="block w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] py-2.5 text-center text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1]"
-          >
-            Inspect Linked Order #{{ insp.commandeId }} →
-          </a>
-        </div>
-      </aside>
-    </div>
-  }
 </div>
+
+<!-- Slide-Over Delivery Inspector Drawer (outside .route-enter) -->
+@if (inspectedDelivery(); as insp) {
+  <div
+    class="fixed inset-0 z-50 flex justify-end overflow-hidden bg-[#231B16]/35 backdrop-blur-[1px]"
+    (click)="session.inspectDelivery(null)"
+  >
+    <aside
+      class="relative flex h-full w-full max-w-md flex-col border-l border-[#E4D9C8] bg-[#FFFDF9] p-6 overflow-y-auto shadow-2xl"
+      (click)="$event.stopPropagation()"
+      aria-label="Delivery Inspector"
+    >
+      <div
+        class="flex items-start justify-between gap-4 border-b border-[#E4D9C8] pb-4"
+      >
+        <div>
+          <p class="text-xs font-medium text-[#C2522D]">Delivery Tracking</p>
+          <h2 class="mt-1 font-display text-2xl font-semibold text-[#231B16]">
+            Delivery Details
+          </h2>
+        </div>
+        <button
+          type="button"
+          (click)="session.inspectDelivery(null)"
+          class="shrink-0 rounded-lg border border-[#E4D9C8] px-3 py-1.5 text-xs font-medium text-[#6B5B4E] hover:bg-[#F3ECE1] hover:text-[#231B16] cursor-pointer"
+        >
+          Close
+        </button>
+      </div>
+
+      <div class="mt-5 flex-1 space-y-5">
+        <app-status-badge [status]="insp.statut" />
+        <app-lifecycle-tracker
+          domain="delivery"
+          [currentStatus]="insp.statut"
+        />
+
+        <div
+          class="space-y-3 rounded-xl border border-[#E4D9C8] bg-[#FAF7F2] p-4 text-xs"
+        >
+          <div>
+            <span class="text-[#6B5B4E]">Assigned Courier</span>
+            <p class="mt-0.5 font-medium text-[#231B16]">
+              @if (insp.livreur; as courier) {
+                {{ courier.typeVehicule }} ({{
+                  courier.disponible ? "Available" : "On Delivery"
+                }})
+              } @else {
+                Not assigned yet
+              }
+            </p>
+          </div>
+          @if (insp.livreur; as courier) {
+            <div>
+              <span class="text-[#6B5B4E]">Courier Coordinates</span>
+              <p class="mt-0.5 font-mono-tabular font-medium text-[#231B16]">
+                {{ courier.latitude }}, {{ courier.longitude }}
+              </p>
+            </div>
+          }
+          <div>
+            <span class="text-[#6B5B4E]">Assigned Timestamp</span>
+            <p class="mt-0.5 font-mono-tabular font-medium text-[#231B16]">
+              {{
+                insp.dateAffectation
+                  ? (insp.dateAffectation | date: "medium")
+                  : "—"
+              }}
+            </p>
+          </div>
+          <div>
+            <span class="text-[#6B5B4E]">Delivery Timestamp</span>
+            <p class="mt-0.5 font-mono-tabular font-medium text-[#231B16]">
+              {{
+                insp.dateLivraison
+                  ? (insp.dateLivraison | date: "medium")
+                  : "Pending completion"
+              }}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-[#E4D9C8] pt-4">
+        <a
+          [routerLink]="['/orders', insp.commandeId]"
+          (click)="session.inspectDelivery(null)"
+          class="block w-full rounded-lg border border-[#E4D9C8] bg-[#FAF7F2] py-2.5 text-center text-xs font-medium text-[#231B16] hover:bg-[#F3ECE1]"
+        >
+          View Linked Order →
+        </a>
+      </div>
+    </aside>
+  </div>
+}

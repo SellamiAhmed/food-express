@@ -2,7 +2,9 @@ package com.example.livraison.service;
 
 import com.example.livraison.entity.Livreur;
 import com.example.livraison.repository.LivreurRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -15,29 +17,25 @@ public class LivreurService {
         this.livreurRepository = livreurRepository;
     }
 
-    // GET ALL
     public List<Livreur> getAllLivreurs() {
         return livreurRepository.findAll();
     }
 
-    // GET BY ID
     public Livreur getLivreurById(Long id) {
         return livreurRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Livreur not found with id: " + id));
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Livreur not found with id: " + id));
     }
 
-    // CREATE
     public Livreur createLivreur(Livreur livreur) {
+        livreur.setId(null);
         return livreurRepository.save(livreur);
     }
 
-    // UPDATE
     public Livreur updateLivreur(Long id, Livreur updatedLivreur) {
-
         Livreur livreur = getLivreurById(id);
 
-        livreur.setUtilisateurId(updatedLivreur.getUtilisateurId());
+        livreur.setclientid(updatedLivreur.getclientid());
         livreur.setTypeVehicule(updatedLivreur.getTypeVehicule());
         livreur.setDisponible(updatedLivreur.isDisponible());
         livreur.setLatitude(updatedLivreur.getLatitude());
@@ -46,7 +44,6 @@ public class LivreurService {
         return livreurRepository.save(livreur);
     }
 
-    // DELETE
     public void deleteLivreur(Long id) {
         Livreur livreur = getLivreurById(id);
         livreurRepository.delete(livreur);

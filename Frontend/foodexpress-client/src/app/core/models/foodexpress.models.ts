@@ -1,27 +1,44 @@
 export type StatutCommande =
-  | 'CREEE'
-  | 'CONFIRMEE'
-  | 'EN_PREPARATION'
-  | 'PRETE'
-  | 'EN_LIVRAISON'
-  | 'LIVREE'
-  | 'ANNULEE';
+  | "CREEE"
+  | "CONFIRMEE"
+  | "EN_PREPARATION"
+  | "PRETE"
+  | "EN_LIVRAISON"
+  | "LIVREE"
+  | "ANNULEE";
 
-export type ModePaiement = 'ESPECES' | 'CARTE';
+export type ModePaiement = "ESPECES" | "CARTE";
 
-export type TypePaiement = 'EN_LIGNE_SIMULE' | 'CARTE' | 'ESPECES';
+export type TypePaiement = "EN_LIGNE_SIMULE" | "CARTE" | "ESPECES";
 
-export type StatutPaiement = 'EN_ATTENTE' | 'ACCEPTE' | 'PAYE' | 'ECHOUE' | 'REMBOURSE';
+export type StatutPaiement =
+  | "EN_ATTENTE"
+  | "ACCEPTE"
+  | "PAYE"
+  | "ECHOUE"
+  | "REMBOURSE";
 
-export type StatutLivraison = 'EN_ATTENTE' | 'ASSIGNEE' | 'RECUPEREE' | 'LIVREE';
+export type StatutLivraison =
+  | "EN_ATTENTE"
+  | "ASSIGNEE"
+  | "EN_COURS"
+  | "LIVREE"
+  | "ANNULEE";
 
-export type StatutUtilisateur = 'ACTIF' | 'BLOQUE';
+export type TypeVehicule = "MOTO" | "VOITURE" | "VELO";
 
-export type UserRole = 'CUSTOMER' | 'RESTAURANT' | 'COURIER' | 'OPERATIONS';
+export type StatutUtilisateur = "ACTIF" | "BLOQUE";
+
+export type UserRole = "CUSTOMER" | "RESTAURANT" | "COURIER" | "OPERATIONS";
 
 export interface CourierSummary {
   id: number;
-  nom: string;
+  clientid?: number;
+  typeVehicule: TypeVehicule;
+  disponible: boolean;
+  latitude: number;
+  longitude: number;
+  nom?: string;
 }
 
 export interface RestaurantDto {
@@ -154,11 +171,14 @@ export type PaiementDto = PaiementResponse;
 export interface LivraisonDto {
   id: number;
   commandeId: number;
-  livreurId: number | null;
-  livreurNom: string | null;
-  adresseLivraison: string;
   statut: StatutLivraison;
+  dateCreation: string | null;
+  dateAffectation: string | null;
   dateLivraison: string | null;
+  livreur: CourierSummary | null;
+  livreurId?: number | null;
+  livreurNom?: string | null;
+  adresseLivraison?: string;
 }
 
 export interface ApiErrorNormalized {

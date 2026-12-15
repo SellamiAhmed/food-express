@@ -30,6 +30,7 @@ import {
   StatutCommande,
   StatutLivraison,
   StatutPaiement,
+  TypeVehicule,
   UpdatePaiementRequest,
   UtilisateurDto,
 } from "../models/foodexpress.models";
@@ -430,10 +431,10 @@ function mapPaiementResponse(
 const VALID_DELIVERY_STATUSES: StatutLivraison[] = [
   "EN_ATTENTE",
   "ASSIGNEE",
-  "RECUPEREE",
+  "EN_COURS",
   "LIVREE",
+  "ANNULEE",
 ];
-
 function normalizeDeliveryStatus(value: unknown): StatutLivraison {
   if (typeof value === "string") {
     const upper = value.trim().toUpperCase() as StatutLivraison;
@@ -445,35 +446,46 @@ function normalizeDeliveryStatus(value: unknown): StatutLivraison {
 }
 
 function mapLivraisonDto(raw: Record<string, unknown>): LivraisonDto {
-  const rawLivreurId =
-    raw["livreurId"] ?? raw["livreur_id"] ?? raw["courierId"];
-  const livreurId =
-    rawLivreurId !== null &&
-    rawLivreurId !== undefined &&
-    Number(rawLivreurId) > 0
-      ? Number(rawLivreurId)
+  const rawLivreur =
+    raw["livreur"] && typeof raw["livreur"] === "object"
+      ? (raw["livreur"] as Record<string, unknown>)
       : null;
 
+  const livreur = rawLivreur
+    ? {
+        id: Number(rawLivreur["id"] ?? 0),
+        typeVehicule:
+          typeof rawLivreur["typeVehicule"] === "string"
+            ? (rawLivreur["typeVehicule"] as TypeVehicule)
+            : ("MOTO" as TypeVehicule),
+        disponible: Boolean(rawLivreur["disponible"]),
+        latitude: Number(rawLivreur["latitude"] ?? 0),
+        longitude: Number(rawLivreur["longitude"] ?? 0),
+      }
+    : null;
+
+  const statut =
+    typeof raw["statut"] === "string"
+      ? (raw["statut"] as StatutLivraison)
+      : ("EN_ATTENTE" as StatutLivraison);
+
   return {
-    id: Number(raw["id"] ?? raw["livraisonId"] ?? 0),
-    commandeId: Number(
-      raw["commandeId"] ?? raw["commande_id"] ?? raw["orderId"] ?? 0,
-    ),
-    livreurId,
-    livreurNom:
-      (typeof raw["livreurNom"] === "string" && raw["livreurNom"]) ||
-      (typeof raw["courierName"] === "string" && raw["courierName"]) ||
-      null,
-    adresseLivraison:
-      (typeof raw["adresseLivraison"] === "string" &&
-        raw["adresseLivraison"]) ||
-      (typeof raw["adresse"] === "string" && raw["adresse"]) ||
-      "",
-    statut: normalizeDeliveryStatus(raw["statut"] ?? raw["status"]),
+    id: Number(raw["id"] ?? 0),
+    commandeId: Number(raw["commandeId"] ?? 0),
+    statut,
+    dateCreation:
+      typeof raw["dateCreation"] === "string" ? raw["dateCreation"] : null,
+    dateAffectation:
+      typeof raw["dateAffectation"] === "string"
+        ? raw["dateAffectation"]
+        : null,
     dateLivraison:
-      (typeof raw["dateLivraison"] === "string" && raw["dateLivraison"]) ||
-      (typeof raw["deliveredAt"] === "string" && raw["deliveredAt"]) ||
-      null,
+      typeof raw["dateLivraison"] === "string" ? raw["dateLivraison"] : null,
+    livreur,
+    livreurId: livreur?.id ?? null,
+    livreurNom: livreur
+      ? `Courier #${livreur.id} (${livreur.typeVehicule})`
+      : null,
   };
 }
 
@@ -1222,92 +1234,97 @@ export class FoodExpressApiService {
       .pipe(
         map((res) =>
           unwrapListPayload(res)
-            .map((raw) => ({
-              id: Number(raw["id"] ?? raw["livreurId"] ?? 0),
-              nom:
-                (typeof raw["nom"] === "string" && raw["nom"]) ||
-                (typeof raw["name"] === "string" && raw["name"]) ||
-                `Courier #${raw["id"] ?? ""}`,
-            }))
+            .map((raw) => {
+              const id = Number(raw["id"] ?? raw["livreurId"] ?? 0);
+              const typeVehicule =
+                typeof raw["typeVehicule"] === "string"
+                  ? (raw["typeVehicule"] as TypeVehicule)
+                  : "MOTO";
+              return {
+                id,
+                clientid:
+                  typeof raw["clientid"] === "number"
+                    ? raw["clientid"]
+                    : undefined,
+                typeVehicule,
+                disponible: Boolean(raw["disponible"]),
+                latitude: Number(raw["latitude"] ?? 0),
+                longitude: Number(raw["longitude"] ?? 0),
+                nom:
+                  (typeof raw["nom"] === "string" && raw["nom"]) ||
+                  (typeof raw["name"] === "string" && raw["name"]) ||
+                  `Courier #${id} (${typeVehicule})`,
+              };
+            })
             .filter((c) => c.id > 0),
         ),
         catchError(() => of([])),
       );
   }
 
-  assignCourier(
-    deliveryId: number,
-    livreurId: number,
-    livreurNom: string,
-  ): Observable<LivraisonDto> {
-    return this.requestWithMethodFallback<Record<string, unknown>>([
-      {
-        method: "PATCH",
-        path: `/api/livraisons/${deliveryId}/assigner`,
-        body: { livreurId, livreurNom },
-      },
-      {
-        method: "PUT",
-        path: `/api/livraisons/${deliveryId}/assigner`,
-        body: { livreurId, livreurNom },
-      },
-      {
-        method: "PATCH",
-        path: `/livraisons/${deliveryId}/assigner`,
-        body: { livreurId, livreurNom },
-      },
-    ]).pipe(
-      map((raw) => mapLivraisonDto(raw)),
-      tap((updated) => {
-        this.lastError.set(null);
-        this.deliveriesState.update((list) =>
-          list.map((d) => (d.id === deliveryId ? updated : d)),
-        );
-        this.toast.success(
-          "Courier assigned",
-          `${updated.livreurNom ?? livreurNom} → Delivery #${deliveryId}`,
-        );
-      }),
-      catchError((err) => this.captureError(err)),
-    );
+  createDeliveryForOrder(commandeId: number): Observable<LivraisonDto> {
+    return this.http
+      .post<
+        Record<string, unknown>
+      >(this.endpoint(`/api/livraisons/commande/${commandeId}`), {})
+      .pipe(
+        map((raw) => mapLivraisonDto(raw)),
+        tap((created) => {
+          this.lastError.set(null);
+          this.deliveriesState.update((list) => [created, ...list]);
+          const courierLabel = created.livreur
+            ? `Courier #${created.livreur.id} (${created.livreur.typeVehicule})`
+            : "Assigned";
+          this.toast.success(
+            "Delivery created",
+            `${courierLabel} → Order #${commandeId}`,
+          );
+        }),
+        catchError((err) => this.captureError(err)),
+      );
   }
 
-  updateDeliveryStatus(
-    deliveryId: number,
-    statut: StatutLivraison,
-  ): Observable<LivraisonDto> {
-    return this.requestWithMethodFallback<Record<string, unknown>>([
-      {
-        method: "PATCH",
-        path: `/api/livraisons/${deliveryId}/statut`,
-        body: { statut },
-      },
-      {
-        method: "PUT",
-        path: `/api/livraisons/${deliveryId}/statut`,
-        body: { statut },
-      },
-      {
-        method: "PATCH",
-        path: `/livraisons/${deliveryId}/statut`,
-        body: { statut },
-      },
-    ]).pipe(
-      map((raw) => mapLivraisonDto(raw)),
-      tap((updated) => {
-        this.lastError.set(null);
-        this.deliveriesState.update((list) =>
-          list.map((d) => (d.id === deliveryId ? updated : d)),
-        );
-        this.toast.success(
-          `Delivery #${deliveryId}`,
-          `Status → ${updated.statut}`,
-        );
-      }),
-      catchError((err) => this.captureError(err)),
-    );
+  startDelivery(deliveryId: number): Observable<LivraisonDto> {
+    return this.http
+      .patch<
+        Record<string, unknown>
+      >(this.endpoint(`/api/livraisons/${deliveryId}/demarrer`), {})
+      .pipe(
+        map((raw) => mapLivraisonDto(raw)),
+        tap((updated) => {
+          this.lastError.set(null);
+          this.deliveriesState.update((list) =>
+            list.map((d) => (d.id === deliveryId ? updated : d)),
+          );
+          this.toast.success(
+            `Delivery #${deliveryId}`,
+            `Status → ${updated.statut}`,
+          );
+        }),
+        catchError((err) => this.captureError(err)),
+      );
   }
 
+  completeDelivery(deliveryId: number): Observable<LivraisonDto> {
+    return this.http
+      .patch<
+        Record<string, unknown>
+      >(this.endpoint(`/api/livraisons/${deliveryId}/terminer`), {})
+      .pipe(
+        map((raw) => mapLivraisonDto(raw)),
+        tap((updated) => {
+          this.lastError.set(null);
+          this.deliveriesState.update((list) =>
+            list.map((d) => (d.id === deliveryId ? updated : d)),
+          );
+          this.toast.success(
+            `Delivery #${deliveryId}`,
+            `Status → ${updated.statut}`,
+          );
+        }),
+        catchError((err) => this.captureError(err)),
+      );
+  }
   private endpoint(path: string): string {
     return `${this.session.gatewayUrl()}${path}`;
   }
